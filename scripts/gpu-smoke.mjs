@@ -1,0 +1,164 @@
+#!/usr/bin/env node
+import { spawn } from "child_process";
+import http from "http";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import net from "net";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.join(__dirname, "..");
+const PORT = 8766;
+const DEBUG = 9230;
+
+function contentType(p) {
+  if (p.endsWith(".html")) return "text/html";
+  if (p.endsWith(".js")) return "text/javascript";
+  if (p.endsWith(".json")) return "application/json";
+  return "application/octet-stream";
+}
+const server = http.createServer((req, res) => {
+  let u = decodeURIComponent((req.url || "/").split("?")[0]);
+  if (u === "/") u = "/index.html";
+  const fp = path.join(root, u.replace(/^\//, ""));
+  if (!fp.startsWith(root) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) {
+    res.writeHead(404); res.end("missing"); return;
+  }
+  res.writeHead(200, { "Content-Type": contentType(fp) });
+  fs.createReadStream(fp).pipe(res);
+});
+await new Promise((r) => server.listen(PORT, "127.0.0.1", r));
+
+fs.writeFileSync(
+  path.join(root, "gpu-harness.html"),
+  `<!doctype html><meta charset=utf-8><title>gpu-harness</title>
+<script src="gpu.js"></script>
+<script>
+window.__RESULT=null;
+async function main(){
+  const out={ok:false,steps:0,backend:null,err:null,maxP:0};
+  try{
+    if(!(window.OWSGpu&&OWSGpu.available())) throw new Error('OWSGpu.available false: '+(OWSGpu.lastError&&OWSGpu.lastError()));
+    out.backend='webgl';
+    const html=await (await fetch('index.html')).text();
+    const model=html.match(/<script id="model"[^>]*>([\\s\\S]*?)<\\/script>/)[1];
+    const wglue=html.match(/<script id="wglue"[^>]*>([\\s\\S]*?)<\\/script>/)[1];
+    const cpu=new Function(model+"\\n"+wglue+";return handle;")();
+    const gpu=new OWSGpu.GpuModel();
+    if(!gpu.ok) throw new Error('GpuModel not ok');
+    const env=await (await fetch('data/env/nh_med.json')).json();
+    const b64=b=>new Float32Array(Uint8Array.from(atob(b),c=>c.charCodeAt(0)).buffer);
+    cpu({t:'setup',res:1,hemi:1,startDoy:15,land:b64(env.land),elev:b64(env.elev),sst:b64(env.sst)});
+    const meta=cpu({t:'gridmeta'})[0];
+    gpu.setup(meta);
+    const seeded=cpu({t:'seed',pr:0})[0];
+    const z=cpu({t:'getz'})[0].z;
+    gpu.uploadState(new Float32Array(z), new Float32Array(seeded.p), 0);
+    gpu.physics(0);
+    for(let i=0;i<12;i++) gpu.step();
+    const d=gpu.download();
+    let m=0; for(const v of d.p){const a=Math.abs(v); if(Number.isFinite(a)&&a>m)m=a}
+    out.maxP=m; out.steps=12; out.N=meta.N; out.NX=meta.NX; out.NY=meta.NY;
+    if(!Number.isFinite(m) || m>1e12) throw new Error('unstable maxP='+m);
+    if(!Number.isFinite(d.z[Math.floor(meta.N/2)])) throw new Error('nonfinite z');
+    out.ok=true;
+  }catch(e){ out.err=String(e&&e.stack||e); }
+  window.__RESULT=out;
+  document.body.textContent=JSON.stringify(out);
+}
+main();
+</script>`
+);
+
+async function waitPort(port, ms = 20000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    try {
+      await new Promise((res, rej) => {
+        const s = net.connect(port, "127.0.0.1", () => { s.end(); res(); });
+        s.on("error", rej);
+      });
+      return;
+    } catch {
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  }
+  throw new Error("debug port not up");
+}
+
+const userData = fs.mkdtempSync("/tmp/ows-chrome-");
+const chrome = spawn(
+  "google-chrome",
+  [
+    "--headless=new",
+    "--no-sandbox",
+    "--disable-dev-shm-usage",
+    "--ignore-gpu-blocklist",
+    "--use-gl=angle",
+    "--enable-unsafe-swiftshader",
+    "--enable-webgl",
+    "--enable-webgl2",
+    "--disable-gpu-sandbox",
+    `--remote-debugging-port=${DEBUG}`,
+    `--user-data-dir=${userData}`,
+    `http://127.0.0.1:${PORT}/gpu-harness.html`,
+  ],
+  { stdio: ["ignore", "pipe", "pipe"] }
+);
+let stderr = "";
+chrome.stderr.on("data", (d) => (stderr += d.toString()));
+
+function cleanup() {
+  try { chrome.kill("SIGKILL"); } catch {}
+  try { server.close(); } catch {}
+  try { fs.unlinkSync(path.join(root, "gpu-harness.html")); } catch {}
+}
+
+try {
+  await waitPort(DEBUG);
+  await new Promise((r) => setTimeout(r, 1500));
+  const pages = await (await fetch(`http://127.0.0.1:${DEBUG}/json/list`)).json();
+  const page = pages.find((p) => (p.url || "").includes("gpu-harness")) || pages.find((p) => p.type === "page");
+  if (!page?.webSocketDebuggerUrl) throw new Error("no page ws: " + JSON.stringify(pages));
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((r, j) => { ws.addEventListener("open", r); ws.addEventListener("error", j); });
+  let id = 0;
+  const pend = new Map();
+  ws.addEventListener("message", (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.id && pend.has(msg.id)) {
+      pend.get(msg.id)(msg);
+      pend.delete(msg.id);
+    }
+  });
+  const send = (method, params = {}) =>
+    new Promise((res, rej) => {
+      const i = ++id;
+      const t = setTimeout(() => rej(new Error("cdp timeout " + method)), 90000);
+      pend.set(i, (msg) => { clearTimeout(t); res(msg); });
+      ws.send(JSON.stringify({ id: i, method, params }));
+    });
+  await send("Runtime.enable");
+  let result = null;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 90000) {
+    const ev = await send("Runtime.evaluate", { expression: "window.__RESULT", returnByValue: true });
+    const v = ev.result?.result?.value;
+    if (v) { result = v; break; }
+    const err = ev.result?.exceptionDetails;
+    if (err) throw new Error(JSON.stringify(err));
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  ws.close();
+  if (!result) throw new Error("timeout waiting for result");
+  console.log(result);
+  if (!result.ok) throw new Error(result.err || "not ok");
+  console.log("GPU smoke OK");
+  cleanup();
+  process.exit(0);
+} catch (e) {
+  console.error(e);
+  console.error(stderr.slice(-4000));
+  cleanup();
+  process.exit(1);
+}
