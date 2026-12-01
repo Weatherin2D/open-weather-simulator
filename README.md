@@ -19,6 +19,7 @@ Then visit `http://127.0.0.1:8765`.
 - Derived fields: temperature, wind, rain/snow, cloud, MSLP
 - Severe-weather diagnostics: CAPE, CINH, lightning probability
 - Surface-based / 850 hPa parcel convection that can feed convective rain
+- Higher-resolution terrain, land/sea mask and SST climate that change drag, heating, orographic rain and near-surface temperature
 
 ## Controls
 

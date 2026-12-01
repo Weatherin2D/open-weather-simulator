@@ -34,7 +34,7 @@ canvas{width:100%;display:block;border:1px solid var(--ln);border-radius:6px;bac
 <label>Start <select id="pre"><option value="0">Waves on a jet<option value="1">Blocking high<option value="2">Deep trough</select></label>
 <label>Map <select id="reg"><optgroup label="Hemisphere"><option value="hemi">Northern Hemisphere<option value="arc">Arctic (north of 45°N)</optgroup><optgroup label="Europe"><option value="eur">Western Europe<option value="bri">British Isles<option value="med">Mediterranean<option value="sca">Scandinavia<option value="eu">Atlantic–Europe (wide)</optgroup><optgroup label="Americas"><option value="usa">Contiguous US<option value="usw">Western US &amp; Canada<option value="use">Eastern US &amp; Canada<option value="ala">Alaska &amp; NE Pacific<option value="na">North America (wide)<option value="nat">North Atlantic &amp; Greenland</optgroup><optgroup label="Asia and Pacific"><option value="jpn">China, Korea &amp; Japan<option value="sib">Siberia<option value="cas">Central Asia &amp; Middle East<option value="as">East Asia (wide)<option value="npac">North Pacific</optgroup></select></label>
 <label>Resolution <select id="res"><option value="0">Low (56×14)<option value="1" selected>Medium (112×28)<option value="2">High (224×56)</select></label>
-<label>Layer <select id="lay"><optgroup label="Pressure and height"><option value="z4">250 hPa height<option value="z3">300 hPa height<option value="z2" selected>500 hPa height<option value="z1">700 hPa height<option value="z0">850 hPa height<option value="mslp">Sea-level pressure</optgroup><optgroup label="Temperature"><option value="t2">2 m<option value="t0">850 hPa<option value="t1">700 hPa<option value="t5">500 hPa<option value="t3">300 hPa<option value="t4">250 hPa</optgroup><optgroup label="Wind"><option value="w10">10 m<option value="w0">850 hPa<option value="w1">700 hPa<option value="w2">500 hPa<option value="w3">300 hPa<option value="w4">250 hPa</optgroup><optgroup label="Rain, snow, cloud"><option value="rain">Rain<option value="snow">Snow<option value="cl">Cloud, total<option value="cll">Cloud, low<option value="clm">Cloud, mid<option value="clh">Cloud, high</optgroup><optgroup label="Severe Weather"><option value="cape">CAPE (instability)</option><option value="cinh">CINH (inhibition)</option><option value="lgt">Lightning probability</option></optgroup></select></label>
+<label>Layer <select id="lay"><optgroup label="Pressure and height"><option value="z4">250 hPa height<option value="z3">300 hPa height<option value="z2" selected>500 hPa height<option value="z1">700 hPa height<option value="z0">850 hPa height<option value="mslp">Sea-level pressure</optgroup><optgroup label="Temperature"><option value="t2">2 m<option value="t0">850 hPa<option value="t1">700 hPa<option value="t5">500 hPa<option value="t3">300 hPa<option value="t4">250 hPa</optgroup><optgroup label="Wind"><option value="w10">10 m<option value="w0">850 hPa<option value="w1">700 hPa<option value="w2">500 hPa<option value="w3">300 hPa<option value="w4">250 hPa</optgroup><optgroup label="Rain, snow, cloud"><option value="rain">Rain<option value="snow">Snow<option value="cl">Cloud, total<option value="cll">Cloud, low<option value="clm">Cloud, mid<option value="clh">Cloud, high</optgroup><optgroup label="Severe Weather"><option value="cape">CAPE (instability)</option><option value="cinh">CINH (inhibition)</option><option value="lgt">Lightning probability</option></optgroup><optgroup label="Environment"><option value="elev">Terrain elevation</option><option value="land">Land fraction</option><option value="sst">Sea-surface temperature</option><option value="tsfc">Surface climate temperature</option></optgroup></select></label>
 <label>Opacity <input id="op" type="range" min="0" max="100" value="100"></label>
 <label>Palette <select id="pal"><option value="default">Default<option value="colorblind">Colorblind<option value="grayscale">Grayscale<option value="inverted">Inverted</select></label>
 <label>Show <select id="vw"><option value="2">Both<option value="1">Your run<option value="0">Original<option value="3">Difference</select></label>
@@ -54,7 +54,7 @@ canvas{width:100%;display:block;border:1px solid var(--ln);border-radius:6px;bac
 </div>
 <div id="cb" style="margin-top:8px"></div><div id="tl"><span id="tm"></span><input id="sl" type="range" min="0" max="0" value="0" aria-label="Timeline"><span id="info"></span></div>
 <div class="note" id="ln"></div><div class="note" id="hv">Hover a map to read values.</div>
-<div class="note">Pick Warm, Cool, Add low or Add high, then click Your run. For Move L/H, click a high or low, then click where it should go. Scrub the timeline back and edit to branch from that moment. Prototype: synthetic start state (not real GFS data yet). The model simulates five levels (850, 700, 500, 300 and 250 hPa) with vertical coupling, so jets, troughs and temperature contrasts develop on their own. Temperature, 10 m wind, rain, snow, cloud, CAPE/CINH and lightning are derived from those levels, with surface-based convection feeding convective rain. Coastlines are coarse hand-drawn outlines, with no borders yet. The model covers 20–80°N only.</div>
+<div class="note">Pick Warm, Cool, Add low or Add high, then click Your run. For Move L/H, click a high or low, then click where it should go. Scrub the timeline back and edit to branch from that moment. Prototype: synthetic start state (not real GFS data yet). The model simulates five levels (850, 700, 500, 300 and 250 hPa) with vertical coupling, so jets, troughs and temperature contrasts develop on their own. Temperature, 10 m wind, rain, snow, cloud, CAPE/CINH and lightning are derived from those levels, with surface-based convection feeding convective rain. Higher-resolution terrain, land/sea contrast and SST climate now force drag, low-level heating, orographic rain and near-surface temperature. Coastlines are still schematic outlines. The model covers 20–80°N only.</div>
 </main>
 <script>
 let NX,NY,N,D=250e3,DT=1800,BETA=1.62e-11,F0=1.03e-4,G=9.81,NLEV=5;
@@ -64,23 +64,126 @@ VV=[[0.447,0.894,-0.447,0,0],[0.447,0.365,0.817,-0.365,0],[0.447,-0.365,0.365,0.
 VI=[[0.447,0.447,0.447,0.447,0.447],[0.894,0.365,-0.365,-0.817,-0.447],[-0.447,0.817,0.365,-0.365,0],[0,-0.365,0.817,0.365,-0.447],[0,0,-0.447,0.447,0.894]],
 MU=[0,3e-12,8e-12,1.3e-11,1.8e-11];
 const $=s=>document.getElementById(s),LAT=j=>20+j*D/111200;
-let mk,QZ,JQ,LZ,LP,PM,QM,kz,az,TOP,TMP,PJ,QR,ZR;
+let mk,QZ,JQ,LZ,LP,PM,QM,kz,az,TOP,TMP,PJ,QR,ZR,LAND,ELEV,SST,TSFC,FRIC,HEAT,DxE,DyE;
 const UJ=[12,18,28,40,48];
+function lonNorm(lo){lo=((lo+180)%360+360)%360-180;return lo}
+function lonDist(a,b){let d=Math.abs(lonNorm(a)-lonNorm(b));return d>180?360-d:d}
+function blob(la0,lo0,R,A){const o=new Float64Array(N);for(let j=1;j<NY-1;j++){const la=LAT(j),dy=(la-la0)*111.2,cs=Math.cos(la*Math.PI/180);for(let i=0;i<NX;i++){let dl=lonDist(i*360/NX,lo0);const dx=dl*111.2*cs;o[j*NX+i]=A*Math.exp(-(dx*dx+dy*dy)/(R*R))}}return o}
+function ridge(la0,lo0,rx,ry,h,ang){
+  const o=new Float64Array(N),ca=Math.cos(ang*Math.PI/180),sa=Math.sin(ang*Math.PI/180);
+  for(let j=1;j<NY-1;j++){const la=LAT(j),dy0=(la-la0)*111.2,cs=Math.cos(la*Math.PI/180);
+   for(let i=0;i<NX;i++){let dl=lonNorm(i*360/NX)-lonNorm(lo0);if(dl>180)dl-=360;if(dl<-180)dl+=360;const dx0=dl*111.2*cs,x=dx0*ca+dy0*sa,y=-dx0*sa+dy0*ca;
+    o[j*NX+i]=h*Math.exp(-(x*x)/(rx*rx)-(y*y)/(ry*ry))}}
+  return o}
+function landMask(la,lo){
+  lo=lonNorm(lo);
+  // Greenland
+  if(lo>-75&&lo<-15&&la>58&&la<84){const gx=(lo+55)/35,gy=(la-70)/12;if(gx*gx+gy*gy<1.1)return 1}
+  // North America
+  if(lo>-170&&lo<-50&&la>22&&la<75){
+    if(lo<-125&&la<48&&la>30){const x=(lo+145)/30,y=(la-40)/16;if(x*x+y*y<1)return .95}
+    if(lo>-130&&lo<-65&&la>28)return .9;
+    if(lo>-100&&lo<-70&&la>22&&la<32)return .85;
+    if(lo>-85&&lo<-52&&la>45&&la<63)return .8;
+  }
+  // Alaska / NE Russia bridge
+  if(((lo>-170&&lo<-140)||(lo>160&&lo<=180)||(lo>=-180&&lo<-170))&&la>50&&la<75)return .75;
+  // Eurasia
+  if(lo>-15&&lo<190&&la>28&&la<78){
+    if(lo<40&&la<38)return lo>-10&&la>30?.7:0;
+    if(lo>100&&lo<150&&la>20&&la<55)return .85;
+    if(lo>-10&&lo<60&&la>35)return .9;
+    if(lo>55&&lo<145&&la>40)return .9;
+    if(lo>25&&lo<75&&la>28&&la<45)return .8;
+  }
+  // North Africa / Arabia
+  if(lo>-20&&lo<60&&la>20&&la<38)return .75;
+  // Japan / Korea / UK / Iceland fragments
+  if(lo>128&&lo<146&&la>30&&la<46)return .7;
+  if(lo>-11&&lo<2&&la>49&&la<61)return .75;
+  if(lo>-25&&lo<-12&&la>63&&la<67)return .65;
+  if(lo>120&&lo<123&&la>22&&la<26)return .55;
+  return 0;
+}
+function buildEnvironment(){
+  const A=n=>new Float64Array(n);
+  LAND=A(N);ELEV=A(N);SST=A(N);TSFC=A(N);FRIC=A(N);HEAT=A(N);DxE=A(N);DyE=A(N);TOP=A(N);
+  // Mountain catalog: lat, lon, rx_km, ry_km, height_m, angle_deg
+  const M=[
+    [40,-110,750,220,3600,15],[45,-114,500,180,3200,20],[48,-120,420,160,2800,10],[38,-119,280,120,3500,-15],
+    [37,-105,380,160,3000,5],[35,-111,300,140,2800,25],[48,-122,260,100,2200,0],[64,-150,520,220,2500,30],
+    [60,-140,400,180,2200,40],[35,-83,500,180,1400,35],[39,-79,420,140,1200,40],[44,-71,280,120,1400,20],
+    [20,-100,350,180,2800,20],[25,-105,300,140,3200,15],
+    [72,-40,900,450,2800,10],[66,-48,500,280,2200,-20],[76,-35,400,220,2000,0],
+    [46,8,280,120,3800,40],[47,11,220,90,3500,50],[42,1,220,80,2800,90],[37,-4,200,80,2500,80],
+    [31,5,360,140,2800,70],[42,44,260,110,4000,110],[39,46,220,90,3500,100],
+    [33,50,420,160,3200,120],[36,68,380,150,4500,100],[30,80,700,280,5500,105],
+    [35,78,650,300,5000,100],[28,87,500,220,6000,110],[33,95,550,260,4800,95],
+    [42,78,420,180,4200,90],[48,88,380,160,3500,80],[50,96,320,140,2800,70],
+    [55,100,400,180,2200,60],[62,105,450,200,1800,50],[28,85,300,140,5000,100],
+    [36,138,220,90,2800,20],[37,128,200,80,1800,10],[42,143,180,70,1600,15],
+    [62,10,360,140,1800,15],[65,18,300,120,1600,20],[68,25,280,110,1400,25],
+    [45,7,160,70,3000,45],[46,10,150,60,3200,50],[28,35,220,100,1800,0],
+    [40,72,250,110,3800,95],[41,-3,150,60,2200,85]
+  ];
+  for(const m of M){const o=ridge(...m);for(let c=0;c<N;c++)ELEV[c]=Math.max(ELEV[c],o[c])}
+  // Broad plateaus / shields
+  [[35,90,1400,900,4200,100],[45,-100,1200,800,1200,0],[60,90,1600,1000,800,0]].forEach(m=>{
+    const o=ridge(...m);for(let c=0;c<N;c++)ELEV[c]=Math.max(ELEV[c],o[c]*0.6)});
+  for(let j=0;j<NY;j++){
+    const la=LAT(j);
+    for(let i=0;i<NX;i++){
+      const c=j*NX+i,lo=i*360/NX,lf=landMask(la,lo);
+      LAND[c]=lf;
+      if(lf<.2)ELEV[c]*=.15; else if(lf<.5)ELEV[c]*=.45;
+      // SST: latitude climate + western-boundary warmth + eastern cool tongues
+      let sst=28-.42*(la-20);
+      const westGulf=Math.exp(-(((la-26)/10)**2)-((lonDist(lo,-85)/18)**2));
+      const kuro=Math.exp(-(((la-35)/12)**2)-((lonDist(lo,145)/20)**2));
+      const gulfStr=Math.exp(-(((la-38)/14)**2)-((lonDist(lo,-60)/25)**2));
+      const california=Math.exp(-(((la-32)/12)**2)-((lonDist(lo,-125)/12)**2));
+      const canary=Math.exp(-(((la-28)/12)**2)-((lonDist(lo,-18)/14)**2));
+      sst+=4.5*westGulf+3.5*kuro+3*gulfStr-3*california-2.5*canary;
+      // Cooler high-latitude seas / ice influence
+      if(la>65)sst-=(la-65)*.8;
+      SST[c]=Math.max(-1.8,Math.min(31,sst));
+      const elev=ELEV[c];
+      let ts;
+      if(lf>.5){
+        // Continental climate: warmer subtropics, colder interior / high lat, elevation lapse
+        ts=(24-.55*(la-25))-Math.min(elev,4500)*0.006-Math.max(0,lonDist(lo,-100)<40&&la>40?(la-40)*.15:0);
+        if(lo>40&&lo<120&&la>45)ts-=(la-45)*.25; // Siberian chill
+      }else{
+        ts=SST[c]-Math.min(elev,500)*0.004;
+      }
+      TSFC[c]=ts;
+      FRIC[c]=RE*(1+2.2*lf+Math.min(elev,3500)/1600);
+      // Low-level thermal forcing anomaly vs zonal climate (°C → weak PV tendency scale)
+      const tRef=18-.55*(la-30);
+      HEAT[c]=(ts-tRef)*2.4e-12*(.35+.65*lf);
+      TOP[c]=F0/8000*elev;
+    }
+  }
+  // Terrain slope for orographic lift
+  for(let j=1;j<NY-1;j++)for(let i=0;i<NX;i++){
+    const c=j*NX+i,e=j*NX+(i+1)%NX,w=j*NX+(i+NX-1)%NX;
+    DxE[c]=(ELEV[e]-ELEV[w])/(2*D);DyE[c]=(ELEV[c+NX]-ELEV[c-NX])/(2*D);
+  }
+}
 function setupGrid(res){
   const sizes=[[56,14],[112,28],[224,56]];
   [NX,NY]=sizes[res];
   N=NX*NY;
+  D=(60*111200)/(NY-1);
   mk=()=>{const p=new Float64Array(NLEV*N);return{z:new Float64Array(NLEV*N),p,p2:p.subarray(N,2*N),q:new Float64Array(N)}};
   const A=n=>new Float64Array(n);
-  QZ=A(NLEV*N);JQ=A(NLEV*N);LZ=A(NLEV*N);LP=A(N);PM=A(NLEV*N);QM=A(NLEV*N);kz=A(NLEV*N);az=A(NLEV*N);TOP=A(N);TMP=mk();
+  QZ=A(NLEV*N);JQ=A(NLEV*N);LZ=A(NLEV*N);LP=A(N);PM=A(NLEV*N);QM=A(NLEV*N);kz=A(NLEV*N);az=A(NLEV*N);TMP=mk();
   PJ=UJ.map(u0=>{const a=A(NY),u=j=>u0*Math.exp(-(((LAT(j)-48)/14)**2));for(let j=1;j<NY;j++)a[j]=a[j-1]-.5*(u(j-1)+u(j))*D;return a});
   QR=[0,1,2,3,4].map(k=>{const a=A(NY);for(let j=1;j<NY-1;j++){let s=(PJ[k][j+1]+PJ[k][j-1]-2*PJ[k][j])/D/D;for(let m=0;m<NLEV;m++)s+=CC[k][m]*PJ[m][j];a[j]=s}a[0]=a[1];a[NY-1]=a[NY-2];return a});
   ZR=new Float64Array(NY);
   for(let j=0;j<NY;j++)ZR[j]=1400+F0/G*PJ[0][j];
-  TOP.fill(0);
-  [[45,250,900,2500],[35,85,1200,3500],[72,320,700,2500]].forEach(a=>{const o=blob(...a);for(let c=0;c<N;c++)TOP[c]+=F0/8000*o[c]});
+  buildEnvironment();
 }
-function blob(la0,lo0,R,A){const o=new Float64Array(N);for(let j=1;j<NY-1;j++){const la=LAT(j),dy=(la-la0)*111.2,cs=Math.cos(la*Math.PI/180);for(let i=0;i<NX;i++){let dl=Math.abs(((i*360/NX-lo0)%360+360)%360);if(dl>180)dl=360-dl;const dx=dl*111.2*cs;o[j*NX+i]=A*Math.exp(-(dx*dx+dy*dy)/(R*R))}}return o}
 function lapl(a,o){for(let j=1;j<NY-1;j++)for(let i=0;i<NX;i++){const c=j*NX+i;o[c]=(a[c-i+(i+1)%NX]+a[c-i+(i+NX-1)%NX]+a[c+NX]+a[c-NX]-4*a[c])/(D*D)}}
 function jac(a,b,o){const k=1/(12*D*D);
  for(let j=1;j<NY-1;j++)for(let i=0;i<NX;i++){const c=j*NX+i,e=c-i+(i+1)%NX,w=c-i+(i+NX-1)%NX,n=c+NX,s=c-NX,ne=n-i+(i+1)%NX,nw=n-i+(i+NX-1)%NX,se=s-i+(i+1)%NX,sw=s-i+(i+NX-1)%NX;
@@ -101,8 +204,13 @@ function tend(S,dz){const p=S.p,z=S.z;solve(S,12);
   jac(p.subarray(o,o+N),QZ.subarray(o,o+N),JQ.subarray(o,o+N));lapl(z.subarray(o,o+N),LZ.subarray(o,o+N))}
  lapl(p.subarray(0,N),LP);S.q.set(JQ.subarray(N,2*N));
  for(let k=0;k<NLEV;k++)for(let j=1;j<NY-1;j++){const o=k*N+j*NX;let m=0;for(let i=0;i<NX;i++)m+=z[o+i];m/=NX;
-  for(let i=0;i<NX;i++){const c=o+i,e=o+(i+1)%NX,w=o+(i+NX-1)%NX;
-   dz[c]=-JQ[c]-BETA*(p[e]-p[w])/(2*D)-RF*(z[c]-m)-(m-QR[k][j])/TAU+NU*LZ[c]-(k==0?RE*LP[j*NX+i]:0)}}}
+  for(let i=0;i<NX;i++){const c=o+i,e=o+(i+1)%NX,w=o+(i+NX-1)%NX,ij=j*NX+i;
+   let t=-JQ[c]-BETA*(p[e]-p[w])/(2*D)-RF*(z[c]-m)-(m-QR[k][j])/TAU+NU*LZ[c];
+   if(k==0)t-=FRIC[ij]*LP[ij];
+   // Surface climate / SST heat flux projects onto lower-level PV.
+   if(k==0)t-=HEAT[ij];
+   else if(k==1)t+=.45*HEAT[ij];
+   dz[c]=t}}}
 function sub(S){const a=[.5,.5,1],w=[1,2,2,1],M=NLEV*N;az.fill(0);let X=S;
  for(let k=0;k<4;k++){tend(X,kz);for(let c=0;c<M;c++)az[c]+=w[k]*kz[c];
   if(k<3){for(let c=0;c<M;c++)TMP.z[c]=S.z[c]+a[k]*DT*kz[c];TMP.p.set(S.p);X=TMP}}
@@ -122,6 +230,9 @@ PW=[[240,244,250],[150,210,235],[70,170,120],[250,215,60],[225,95,45],[150,30,11
 PCAPE=[[200,230,255],[100,180,255],[50,100,200],[255,200,50],[255,100,0],[200,0,0],[150,0,150]],
 PCINH=[[255,255,255],[200,200,200],[150,150,150],[100,100,100],[50,50,50]],
 PLGT=[[240,240,240],[200,200,255],[150,150,255],[100,100,200],[255,255,0],[255,200,0],[255,100,0],[200,50,0],[150,0,150]],
+PELEV=[[12,40,18],[34,90,40],[110,140,70],[170,150,90],[140,110,70],[245,245,245]],
+PLAND=[[18,55,95],[40,110,70],[180,170,110]],
+PSST=[[5,30,90],[20,90,180],[40,170,210],[250,230,120],[230,90,40]],
 RGB=[0,0,0];
 const applyPalette=(P,mode)=>{
  if(mode=="default")return P;
@@ -135,7 +246,7 @@ const LY={z4:L("z4","250 hPa height",PT,10000,11200,250,"m"),z3:L("z3","300 hPa 
  w10:L("s10","Wind 10 m",PW,0,25,10,"m/s",["u10","v10"]),w0:L("s0","Wind 850 hPa",PW,0,40,15,"m/s",["u0","v0"]),w1:L("s1","Wind 700 hPa",PW,0,50,15,"m/s",["u1","v1"]),w2:L("s2","Wind 500 hPa",PW,0,60,20,"m/s",["u2","v2"]),w3:L("s3","Wind 300 hPa",PW,0,70,25,"m/s",["u3","v3"]),w4:L("s4","Wind 250 hPa",PW,0,90,30,"m/s",["u4","v4"]),
  rain:L("rain","Rain",PP,0,12,6,"mm/6 h"),snow:L("snow","Snow",PS,0,10,5,"mm/6 h water"),
  cl:L("cl","Cloud cover, total",PC,0,100,50,"%"),cll:L("cll","Low cloud",PC,0,100,50,"%"),clm:L("clm","Mid cloud",PC,0,100,50,"%"),clh:L("clh","High cloud",PC,0,100,50,"%"),
- cape:L("cape","CAPE (Convective Available Potential Energy)",PCAPE,0,5000,1000,"J/kg"),cinh:L("cinh","CINH (Convective Inhibition)",PCINH,-200,0,50,"J/kg"),lgt:L("lgt","Lightning probability",PLGT,0,100,25,"%")};
+ cape:L("cape","CAPE (Convective Available Potential Energy)",PCAPE,0,5000,1000,"J/kg"),cinh:L("cinh","CINH (Convective Inhibition)",PCINH,-200,0,50,"J/kg"),lgt:L("lgt","Lightning probability",PLGT,0,100,25,"%"),elev:L("elev","Terrain elevation",PELEV,0,6000,1000,"m"),land:L("land","Land fraction",PLAND,0,1,.5,""),sst:L("sst","Sea-surface temperature",PSST,-2,30,8,"°C"),tsfc:L("tsfc","Surface climate temperature",PT,-25,35,10,"°C")};
 const CZ={z0:60,z1:60,z2:60,z3:60,z4:60};let gla=0,glo=0,run,base,hist=[],idx=0,steps=0,seeds=[0],playing=false,tool=null,dirty=1;
 function pal(v,lo,hi,P){let t=(v-lo)/(hi-lo);t=t<0?0:t>.9999?.9999:t;t*=P.length-1;const i=t|0,f=t-i,a=P[i],b=P[i+1];for(let k=0;k<3;k++)RGB[k]=a[k]+(b[k]-a[k])*f}
 function px2ll(x,y,W,H){const v=VW[$("reg").value];
@@ -144,7 +255,7 @@ function px2ll(x,y,W,H){const v=VW[$("reg").value];
 function samp(a,fi,fj){let i0=Math.floor(fi),j0=Math.floor(fj);const u=fi-i0,v=fj-j0,i1=(i0+1)%NX;i0%=NX;const r0=j0*NX,r1=r0+NX;
  return(a[r0+i0]*(1-u)+a[r0+i1]*u)*(1-v)+(a[r1+i0]*(1-u)+a[r1+i1]*u)*v}
 function size(){const v=VW[$("reg").value];for(const id of["c0","c1"]){const c=$(id);c.width=420;c.height=v.a!==undefined?Math.round(Math.min(520,Math.max(220,420*(v.d-v.c)/(v.b-v.a)/Math.cos((v.c+v.d)/2*Math.PI/180)))):420}}
-const KS="z0 z1 z2 z3 z4 mslp t0 t1 t2 t3 t4 t8 t5 th u0 v0 u1 v1 u2 v2 u3 v3 u4 v4 u10 v10 uh vh s0 s1 s2 s3 s4 s10 s8 s5 sh rain snow cl cll clm clh cape cinh lgt".split(" "),cl01=x=>x<0?0:x>1?1:x,KTL=F0/(287*Math.log(1.7)),KTU=F0/(287*Math.log(2));
+const KS="z0 z1 z2 z3 z4 mslp t0 t1 t2 t3 t4 t8 t5 th u0 v0 u1 v1 u2 v2 u3 v3 u4 v4 u10 v10 uh vh s0 s1 s2 s3 s4 s10 s8 s5 sh rain snow cl cll clm clh cape cinh lgt elev land sst tsfc".split(" "),cl01=x=>x<0?0:x>1?1:x,KTL=F0/(287*Math.log(1.7)),KTU=F0/(287*Math.log(2));
 function derive(S){const o={},p=S.p;for(const k of KS)o[k]=new Float64Array(N);
  const pres=[850,700,500,300,250],zBase=[1400,3000,5400,9000,10300],tKey=["t0","t1","t5","t3","t4"],tBase=[6,-3,-26,-50,-56],kt=[KTL,KTL*0.7,KTU,KTU*1.2,KTU*1.3],dzLayer=[1200,1600,2400,2000,1200];
  for(let j=0;j<NY;j++){const jn=Math.min(j+1,NY-1),js=Math.max(j-1,0),dy=(jn-js)*D;
@@ -153,19 +264,20 @@ function derive(S){const o={},p=S.p;for(const k of KS)o[k]=new Float64Array(N);
    for(let k=0;k<NLEV;k++){const off=k*N+c;
     const uk=-(p[k*N+n]-p[k*N+s])/dy,vk=(p[k*N+e]-p[k*N+w])/(2*D);
     const kAbove=k<NLEV-1?k+1:k-1,sign=k<NLEV-1?1:-1;
-    // Level-mean climate + thickness anomaly; cooler toward the pole.
     const tkC=tBase[k]-0.7*(LAT(j)-45)+sign*kt[Math.min(k,NLEV-2)]*(p[off]-p[kAbove*N+c]);
     const tkK=tkC+273.15;
     tlev.push(tkC);ulev.push(uk);vlev.push(vk);
     zlev.push(zBase[k]+F0/G*p[off]);
     thetalev.push(tkK*Math.pow(1000/pres[k],0.286))}
-   const t8=tlev[0],t5=tlev[2],th=tlev[4];
-   const u8=ulev[0],uh=ulev[4],v8=vlev[0],vh=vlev[4];
+   const t8=tlev[0],th=tlev[4],u8=ulev[0],uh=ulev[4],v8=vlev[0],vh=vlev[4];
    const tx=kt[0]*((p[N+e]-p[2*N+e])-(p[N+w]-p[2*N+w]))/(2*D),ty=kt[0]*((p[N+n]-p[2*N+n])-(p[N+s]-p[2*N+s]))/dy;
    const u10=.55*(u8*.94-v8*.34),v10=.55*(u8*.34+v8*.94),a=-S.q[c]*3e9-3e4*(u8*tx+v8*ty),h=cl01((t8+12)/30)*.9+.1;
-   const t2C=t8+7;
-   // 850 hPa parcel with surface heating boost (fixes buoy850=0 self-subtraction bug).
-   const thetaParcel=thetalev[0]+Math.max(0,t2C-(t8+5))*0.6;
+   const lf=LAND[c],elev=ELEV[c],sst=SST[c],tsfc=TSFC[c];
+   // Blend free-atmosphere estimate with land/SST climate and elevation lapse.
+   let t2C=.55*(t8+7)+.45*tsfc;
+   if(lf<.45)t2C=.3*(t8+4)+.7*sst;
+   t2C-=lf*Math.min(elev,4000)*0.0035;
+   const thetaParcel=thetalev[0]+Math.max(0,t2C-(t8+5))*0.6+(lf<.45?Math.max(0,sst-t8)*0.15:0);
    const buoy=k=>(thetaParcel-thetalev[k])/Math.max(thetalev[k],1)*9.81;
    const buoy850=buoy(0),buoy700=buoy(1),buoy500=buoy(2),buoy300=buoy(3);
    let cape=0,cinh=0;
@@ -181,21 +293,24 @@ function derive(S){const o={},p=S.p;for(const k of KS)o[k]=new Float64Array(N);
     }
     const thetaSfc=(t2C+273.15)*Math.pow(1000/1013.25,0.286);
     if(thetaSfc<thetalev[0])cinh+=Math.min(0,(thetaSfc-thetalev[0])/thetalev[0]*9.81*800);
-    // Prefer elevated instability in warmer low levels; suppress ubiquitous tiny CAPE.
-    const warm=cl01((t8-2)/18), elev=cl01((buoy500*400+buoy300*200)/12);
-    cape=Math.max(0,Math.min(4500,cape*warm*elev));
+    const warm=cl01((t8-2)/18), elevB=cl01((buoy500*400+buoy300*200)/12);
+    const sstBoost=lf<.45?(.75+.55*cl01((sst-20)/10)):1;
+    cape=Math.max(0,Math.min(4500,cape*warm*elevB*sstBoost));
     cinh=Math.max(-400,Math.min(0,cinh));
    }
    const synoptic=Math.max(0,a)*2*Math.exp((Math.min(t8,25)-5)/20);
    const convective=cape>150?cl01((cape-150)/2800)*cl01(1+cinh/160)*cl01((t2C-2)/28)*6:0;
-   const pr=Math.min(18,synoptic+convective),fs=cl01((2-t2C)/3),sh=Math.hypot(uh,vh);
-   const tot=cl01(.12+.28*h+.12*Math.max(0,a)*(.5+h)+.22*cl01(cape/2000)),ca=cl01((u8*tx+v8*ty)*2e4);
+   const ups=Math.max(0,u8*DxE[c]+v8*DyE[c]);
+   const oro=lf*cl01(ups/(8e-4))*cl01(elev/900)*5;
+   const pr=Math.min(20,synoptic+convective+oro),fs=cl01((2-t2C)/3),sh=Math.hypot(uh,vh);
+   const tot=cl01(.12+.28*h+.12*Math.max(0,a)*(.5+h)+.22*cl01(cape/2000)+.12*cl01(oro/4)),ca=cl01((u8*tx+v8*ty)*2e4);
    const cll=cl01(.15+.5*tot+.5*ca*h+.22*cl01(cape/1600)),clm=cl01(tot*(.6+.4*h)+.18*cl01(cape/2000)),clh=cl01(.55*tot+.4*cl01((sh-30)/50)*(.4+.6*h));
    for(let k=0;k<NLEV;k++){o["z"+k][c]=zlev[k];o[tKey[k]][c]=tlev[k];o["u"+k][c]=ulev[k];o["v"+k][c]=vlev[k];o["s"+k][c]=Math.hypot(ulev[k],vlev[k])}
    o.t2[c]=t2C;o.t8[c]=t8;o.th[c]=th;o.u10[c]=u10;o.v10[c]=v10;o.s10[c]=Math.hypot(u10,v10);o.uh[c]=uh;o.vh[c]=vh;o.sh[c]=sh;
-   o.mslp[c]=1013+.11*(zlev[0]-ZR[j]);o.rain[c]=pr*(1-fs);o.snow[c]=pr*fs;
+   o.mslp[c]=1013+.11*(zlev[0]-ZR[j])-.08*elev/1000;o.rain[c]=pr*(1-fs);o.snow[c]=pr*fs;
    o.cll[c]=cll*100;o.clm[c]=clm*100;o.clh[c]=clh*100;o.cl[c]=(1-(1-cll)*(1-clm)*(1-clh))*100;
    o.cape[c]=cape;o.cinh[c]=cinh;
+   o.elev[c]=elev;o.land[c]=lf;o.sst[c]=lf>0.7?-1.8:sst;o.tsfc[c]=tsfc;
    const shear=Math.hypot(uh-u10,vh-v10);
    const lgtProb=cape>900?cl01((cape-900)/3200)*cl01(tot)*cl01((t2C+5)/30)*cl01(shear/35)*100:0;
    o.lgt[c]=lgtProb}}return o}
@@ -217,11 +332,11 @@ function land(x,W,H,v){x.save();if(v.p){x.beginPath();x.arc(W/2,H/2,W/2,0,7);x.c
 function draw(cv,S,B){const W=cv.width,H=cv.height,x=cv.getContext("2d"),im=x.createImageData(W,H),d=im.data,ly=LY[$("lay").value],v=VW[$("reg").value],V=derive(S),op=+$("op").value/255,palMode=$("pal").value;cv.dv=V;
  const usedPalette=applyPalette(ly.P,palMode);
  let F=V[ly.k];if(B){const Vb=derive(B)[ly.k];F=F.map((a,c)=>a-Vb[c])}
- const ck=ly.k=="mslp"?"mslp":CZ[ly.k]?ly.k:"z2",CF=V[ck],CI=ly.k=="mslp"?4:CZ[ck],zz=new Float32Array(W*H).fill(-1);
+ const envL=["elev","land","sst","tsfc"].includes(ly.k),ck=ly.k=="mslp"?"mslp":CZ[ly.k]?ly.k:"z2",CF=V[ck],CI=ly.k=="mslp"?4:CZ[ck],zz=new Float32Array(W*H).fill(-1);
  for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){if(!px2ll(xx,y,W,H))continue;const k=y*W+xx,fi=((glo%360+360)%360)/360*NX,fj=Math.min(Math.max((gla-20)*111200/D,0),NY-1.001);
   zz[k]=samp(CF,fi,fj);if(B)pal(samp(F,fi,fj),-ly.df,ly.df,PT);else pal(samp(F,fi,fj),ly.lo,ly.hi,usedPalette);
   d[k*4]=RGB[0];d[k*4+1]=RGB[1];d[k*4+2]=RGB[2];d[k*4+3]=op*255}
- for(let y=0;y<H-1;y++)for(let xx=0;xx<W-1;xx++){const k=y*W+xx,a=zz[k];if(a<0)continue;const b=zz[k+1],e=zz[k+W],f=Math.floor(a/CI);
+ if(!envL)for(let y=0;y<H-1;y++)for(let xx=0;xx<W-1;xx++){const k=y*W+xx,a=zz[k];if(a<0)continue;const b=zz[k+1],e=zz[k+W],f=Math.floor(a/CI);
   if((b>=0&&Math.floor(b/CI)!==f)||(e>=0&&Math.floor(e/CI)!==f)){d[k*4]*=.3;d[k*4+1]*=.3;d[k*4+2]*=.3}}
  x.putImageData(im,0,0);land(x,W,H,v);if(ly.vc)arrows(x,V,ly.vc,W,H,v);marks(x,S,W,H)}
 function extrema(S){const o=[],p=S.p2;for(let j=3;j<NY-3;j++)for(let i=0;i<NX;i++){const a=p[j*NX+i]-PJ[1][j];if(Math.abs(a)<6e6)continue;let ok=1;
@@ -243,7 +358,7 @@ function cbar(){const ly=LY[$("lay").value],df=+$("vw").value==3,P=df?PT:ly.P,lo
 const fmt=n=>new Date(Date.UTC(2026,10,13,n)).toISOString().slice(0,13).replace("T"," ")+" UTC";
 function render(){const m=+$("vw").value;$("mo").style.display=m==1||m==3?"none":"";$("mu").style.display=m==0?"none":"";
  if(m==0||m==2)draw($("c0"),base);if(m>0)draw($("c1"),run,m==3?base:undefined);$("lb").textContent=m==3?"Your run minus Original":"Your run";cbar();
- {const ly=LY[$("lay").value];$("ln").textContent=(m==3?"Difference map. ":"")+ly.n+" ("+ly.u+"). "+(ly.k=="mslp"?"Isobars every 4 hPa.":"Height contours: "+(CZ[ly.k]?ly.n:"500 hPa")+", every "+(CZ[ly.k]||60)+" m.")}
+ {const ly=LY[$("lay").value];const env=["elev","land","sst","tsfc"].includes(ly.k);$("ln").textContent=(m==3?"Difference map. ":"")+ly.n+(ly.u?" ("+ly.u+")":"")+". "+(env?"Static climate / terrain field that forces the forecast.":ly.k=="mslp"?"Isobars every 4 hPa.":"Height contours: "+(CZ[ly.k]?ly.n:"500 hPa")+", every "+(CZ[ly.k]||60)+" m.")}
  const k=seeds.filter(s=>s<=steps).length,since=steps-seeds[k-1];
  $("tm").textContent=fmt(steps);$("info").textContent="Start "+k+" · +"+since+" h ("+(since/24).toFixed(1)+" d)"}
 const snap=()=>({n:steps,r:[Float32Array.from(run.z)],b:[Float32Array.from(base.z)]});
