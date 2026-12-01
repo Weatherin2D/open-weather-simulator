@@ -16,11 +16,12 @@ Then visit `http://127.0.0.1:8765`.
 
 - Five coupled levels: 850, 700, 500, 300, and 250 hPa
 - Synthetic start states (waves on a jet, blocking high, deep trough)
-- Derived fields: temperature, wind, rain/snow, cloud, MSLP
-- Severe-weather diagnostics: CAPE, CINH, lightning probability
-- Surface-based / 850 hPa parcel convection that can feed convective rain
-- Higher-resolution terrain, land/sea mask and SST climate that change drag, heating, orographic rain and near-surface temperature
-- Extended grids up to Extreme (~30 km), web-worker integration, CFL substepping, surface energy budget, moisture and convective rain
+- Emergent moist physics: one condensation/heating path from saturation, lift and continuous instability (no CAPE-triggered convective rain)
+- Surface climate feedbacks: seasonal SST, sea-ice albedo, snow pack and a land soil-moisture bucket
+- Free-troposphere IR cooling plus land/sea, terrain and orographic lift coupled into the PV tendency
+- Derived maps: temperature, wind, rain/snow, cloud, MSLP, snow pack, soil moisture
+- Diagnostics only: CAPE, CINH and lightning probability (do not force the forecast)
+- Extended grids up to Extreme (~30 km), web-worker integration, CFL substepping and a surface energy budget
 
 ## Controls
 
@@ -32,4 +33,4 @@ Then visit `http://127.0.0.1:8765`.
 
 ## Notes
 
-Coastlines are coarse outlines. Domain is 20–80°N. This is a teaching/prototype model, not operational NWP.
+Coastlines are coarse outlines. Domain is 20–80°N. This is a teaching/prototype model, not operational NWP. `index2.html` mirrors `index.html` for the same build.
