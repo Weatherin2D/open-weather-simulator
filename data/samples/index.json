@@ -1,0 +1,34 @@
+[
+  {
+    "id": "analysis-2024-01-15-nh",
+    "label": "Analysis 2024-01-15 NH",
+    "hemi": "nh",
+    "date": "2024-01-15",
+    "file": "analysis-2024-01-15-nh.json",
+    "startDoy": 15
+  },
+  {
+    "id": "analysis-2024-07-15-nh",
+    "label": "Analysis 2024-07-15 NH",
+    "hemi": "nh",
+    "date": "2024-07-15",
+    "file": "analysis-2024-07-15-nh.json",
+    "startDoy": 197
+  },
+  {
+    "id": "analysis-2024-01-15-sh",
+    "label": "Analysis 2024-01-15 SH",
+    "hemi": "sh",
+    "date": "2024-01-15",
+    "file": "analysis-2024-01-15-sh.json",
+    "startDoy": 15
+  },
+  {
+    "id": "analysis-2024-07-15-sh",
+    "label": "Analysis 2024-07-15 SH",
+    "hemi": "sh",
+    "date": "2024-07-15",
+    "file": "analysis-2024-07-15-sh.json",
+    "startDoy": 197
+  }
+]
