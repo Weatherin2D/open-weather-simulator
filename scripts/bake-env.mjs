@@ -11,7 +11,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, "..");
 const geo = JSON.parse(fs.readFileSync(path.join(root, "data/coasts/ne_110m_land.geojson"), "utf8"));
 
-const NX = 112, NY = 28, N = NX * NY, D = 250e3;
+const NX = 112, NY = 37, N = NX * NY, LAT0 = 0, LAT1 = 80;
+const D = (LAT1 - LAT0) * 111200 / (NY - 1);
 
 const M_NH = [
   [40,-110,550,160,4200,15],[44,-114,420,140,3800,20],[48,-120,320,120,3200,10],[38,-119,220,90,4000,-15],
@@ -63,7 +64,7 @@ function isLand(lon, lat) {
   return false;
 }
 
-function latOf(j, hemi) { return hemi * (20 + j * D / 111200); }
+function latOf(j, hemi) { return hemi * (LAT0 + j * (LAT1 - LAT0) / (NY - 1)); }
 
 function paintOro(elev, mountains, hemi) {
   for (const [la0, lo0, rx, ry, h, ang] of mountains) {
@@ -136,7 +137,7 @@ function bake(hemi) {
 function extractCoasts(hemi) {
   // simplified polylines for canvas stroke: sample outer rings intersecting domain
   const out = [];
-  const latMin = hemi > 0 ? 18 : -82, latMax = hemi > 0 ? 82 : -18;
+  const latMin = hemi > 0 ? -2 : -82, latMax = hemi > 0 ? 82 : 2;
   for (const f of geo.features) {
     const g = f.geometry;
     if (!g) continue;

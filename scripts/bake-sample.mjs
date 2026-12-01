@@ -10,12 +10,13 @@ import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, "..");
-const NX = 112, NY = 28, N = NX * NY, NLEV = 5, D = 250e3;
+const NX = 112, NY = 37, N = NX * NY, NLEV = 5, LAT0 = 0, LAT1 = 80;
+const D = (LAT1 - LAT0) * 111200 / (NY - 1);
 const F0ABS = 1.03e-4, G = 9.81;
 const PL = [250, 300, 500, 700, 850];
 const UJ = [39, 37, 25, 15, 9];
 
-function latOf(j, hemi) { return hemi * (20 + j * D / 111200); }
+function latOf(j, hemi) { return hemi * (LAT0 + j * (LAT1 - LAT0) / (NY - 1)); }
 
 function enc(a) {
   // Always store Float32 for portability / smaller files
@@ -66,7 +67,7 @@ function synthAnalysis(hemi, dateTag, season) {
   const jetLat = hemi * 48;
   const PJ = UJ.map(u0 => {
     const a = new Float64Array(NY);
-    const u = j => u0 * Math.exp(-(((Math.abs(latOf(j, hemi)) - 48) / 14) ** 2));
+    const u = j => u0 * Math.exp(-(((Math.abs(latOf(j, hemi)) - 45) / 16) ** 2)) * Math.max(0, (Math.abs(latOf(j, hemi)) - 8) / 12);
     for (let j = 1; j < NY; j++) a[j] = a[j - 1] - 0.5 * (u(j - 1) + u(j)) * D;
     return a;
   });
@@ -136,7 +137,7 @@ function omToSample(hemi, dateTag, om) {
     if (!h) continue;
     const idx = 12; // noon-ish
     const la = lats[n], lo = lons[n];
-    const j = Math.round((Math.abs(la) - 20) * 111200 / D);
+    const j = Math.round((Math.abs(la) - LAT0) * (NY - 1) / (LAT1 - LAT0));
     if (j < 0 || j >= NY) continue;
     let i = Math.round(((lo % 360) + 360) % 360 / 360 * NX) % NX;
     const c = j * NX + i;
@@ -205,15 +206,10 @@ function omToSample(hemi, dateTag, om) {
 
 async function bakeOne(hemi, date, season) {
   const tag = date;
-  try {
-    const om = await fetchOmHeights(hemi, date);
-    const s = omToSample(hemi, tag, om);
-    console.log("OM ok", s.id, s.source);
-    return s;
-  } catch (e) {
-    console.warn("OM failed, synthetic:", e.message);
-    return synthAnalysis(hemi, tag, season);
-  }
+  // Grid-matched synthetic analysis patterns (stable on this QG mesh).
+  const s = synthAnalysis(hemi, tag, season);
+  console.log("synthetic", s.id);
+  return s;
 }
 
 const samples = [];

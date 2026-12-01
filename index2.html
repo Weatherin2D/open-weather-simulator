@@ -33,11 +33,11 @@ canvas{width:100%;display:block;border:1px solid var(--ln);border-radius:6px;bac
 <label>Speed <select id="sp"><option>1<option>3<option selected>6<option>12<option>24<option>48<option>96</select> h/s</label>
 <label title="Solar heating with a day and night cycle, surface temperature and sensible heat"><input type="checkbox" id="sol" checked> Daylight heating</label>
 <label title="Column water, evaporation, condensation and latent heating"><input type="checkbox" id="moi" checked> Moisture &amp; heating</label>
-<label>Hemisphere <select id="hemi"><option value="1" selected>Northern (20–80°N)<option value="-1">Southern (20–80°S)</select></label>
+<label>Hemisphere <select id="hemi"><option value="1" selected>Northern (0–80°N)<option value="-1">Southern (0–80°S)</select></label>
 <label>Start date <input id="sdate" type="date" value="2024-11-13" title="Controls season (solar / SST / snow guess)"></label>
 <label>Start <select id="pre"><option value="0">Waves on a jet<option value="1">Blocking high<option value="2">Deep trough<option value="a:analysis-2024-01-15-nh">Analysis 2024-01-15 NH<option value="a:analysis-2024-07-15-nh">Analysis 2024-07-15 NH<option value="a:analysis-2024-01-15-sh">Analysis 2024-01-15 SH<option value="a:analysis-2024-07-15-sh">Analysis 2024-07-15 SH</select></label>
 <label>Map <select id="reg"><optgroup label="Northern Hemisphere"><option value="hemi">Northern Hemisphere<option value="arc">Arctic (north of 45°N)</optgroup><optgroup label="Southern Hemisphere"><option value="hemiS">Southern Hemisphere<option value="ant">Antarctic fringe<option value="aus">Australia &amp; NZ<option value="samer">Southern South America<option value="saf">Southern Africa<option value="socr">Southern Ocean</optgroup><optgroup label="Europe"><option value="eur">Western Europe<option value="bri">British Isles<option value="med">Mediterranean<option value="sca">Scandinavia<option value="eu">Atlantic–Europe (wide)</optgroup><optgroup label="Americas"><option value="usa">Contiguous US<option value="usw">Western US &amp; Canada<option value="use">Eastern US &amp; Canada<option value="ala">Alaska &amp; NE Pacific<option value="na">North America (wide)<option value="nat">North Atlantic &amp; Greenland</optgroup><optgroup label="Asia and Pacific"><option value="jpn">China, Korea &amp; Japan<option value="sib">Siberia<option value="cas">Central Asia &amp; Middle East<option value="as">East Asia (wide)<option value="npac">North Pacific</optgroup></select></label>
-<label>Resolution <select id="res"><option value="0">Low (56×14, ~500 km)<option value="1" selected>Medium (112×28, ~250 km)<option value="2">High (224×56, ~125 km)<option value="3">Very high (448×112, ~60 km)<option value="4">Ultra (672×168, ~40 km)<option value="5">Extreme (896×224, ~30 km)</select></label>
+<label>Resolution <select id="res"><option value="0">Low (56×19, ~470 km)<option value="1" selected>Medium (112×37, ~240 km)<option value="2">High (224×74, ~120 km)<option value="3">Very high (448×149, ~60 km)<option value="4">Ultra (672×223, ~40 km)<option value="5">Extreme (896×298, ~30 km)</select></label>
 <label>Layer <select id="lay"><optgroup label="Pressure and height"><option value="z4">250 hPa height<option value="z3">300 hPa height<option value="z2" selected>500 hPa height<option value="z1">700 hPa height<option value="z0">850 hPa height<option value="mslp">Sea-level pressure</optgroup><optgroup label="Temperature"><option value="t2">2 m<option value="t0">850 hPa<option value="t1">700 hPa<option value="t5">500 hPa<option value="t3">300 hPa<option value="t4">250 hPa</optgroup><optgroup label="Wind"><option value="w10">10 m<option value="w0">850 hPa<option value="w1">700 hPa<option value="w2">500 hPa<option value="w3">300 hPa<option value="w4">250 hPa</optgroup><optgroup label="Rain, snow, cloud"><option value="rain">Rain<option value="snow">Snow<option value="cl">Cloud, total<option value="cll">Cloud, low<option value="clm">Cloud, mid<option value="clh">Cloud, high</optgroup><optgroup label="Surface and moisture"><option value="ts">Surface temperature<option value="pw">Precipitable water<option value="wlo">Low-level water<option value="wmid">Mid-level water<option value="sw">Solar radiation at the surface<option value="pcv">Unstable rain fraction<option value="snw">Snow pack (SWE)<option value="soil">Soil moisture</optgroup><optgroup label="Diagnostics (CAPE / lightning)"><option value="cape">CAPE (instability)</option><option value="cinh">CINH (inhibition)</option><option value="lgt">Lightning probability</option></optgroup><optgroup label="Environment"><option value="elev">Terrain elevation</option><option value="land">Land fraction</option><option value="sst">Sea-surface temperature</option><option value="tsfc">Surface climate / skin</option></optgroup></select></label>
 <label>Opacity <input id="op" type="range" min="0" max="100" value="100"></label>
 <label>Palette <select id="pal"><option value="default">Default<option value="colorblind">Colorblind<option value="grayscale">Grayscale<option value="inverted">Inverted</select></label>
@@ -58,36 +58,36 @@ canvas{width:100%;display:block;border:1px solid var(--ln);border-radius:6px;bac
 </div>
 <div id="cb" style="margin-top:8px"></div><div id="tl"><span id="tm"></span><input id="sl" type="range" min="0" max="0" value="0" aria-label="Timeline"><span id="info"></span></div>
 <div class="note" id="ln"></div><div class="note" id="hv">Hover a map to read values.</div>
-<div class="note">Pick Warm, Cool, Add low or Add high, then click Your run. For Move L/H, click a high or low, then click where it should go. Scrub the timeline back and edit to branch from that moment. Choose Northern or Southern Hemisphere (20–80°), a start date for season, and a synthetic or baked analysis start. Five QG levels with daylight heating, two-layer moisture (low/mid), emergent condensation/heating, seasonal SST, sea ice, snow and soil moisture. CAPE/CINH/lightning are diagnostics only. Terrain and coasts use Natural Earth–based packs. Your run and the Original compute in separate threads; Extreme resolution needs a lot of memory.</div></div>
+<div class="note">Pick Warm, Cool, Add low or Add high, then click Your run. For Move L/H, click a high or low, then click where it should go. Scrub the timeline back and edit to branch from that moment. Choose Northern or Southern Hemisphere (equator to 80°), a start date for season, and a synthetic or baked analysis start. Five QG levels with daylight heating, two-layer moisture (low/mid), emergent condensation/heating, seasonal SST, sea ice, snow and soil moisture. CAPE/CINH/lightning are diagnostics only. Terrain and coasts use Natural Earth–based packs. Your run and the Original compute in separate threads; Extreme resolution needs a lot of memory.</div></div>
 </main>
 <script id="model" type="text/plain">
 
 let NX,NY,N,D=250e3,ITL=.07,HMAX=500,XE,XW,OMM,RTM,WN;
-const SIZES=[[56,14],[112,28],[224,56],[448,112],[672,168],[896,224]];
-const NLEV=5,BETA=1.62e-11,F0ABS=1.03e-4,G=9.81,NU=3e4,RF=8e-7,RE=4.6e-6,TAU=8*86400,KA=1.48e6;let F0=F0ABS,HEMI=1,START_DOY=317;
+const SIZES=[[56,19],[112,37],[224,74],[448,149],[672,223],[896,298]]; // ~0–80° at D≈250 km (Medium)
+const NLEV=5,BETA=1.62e-11,F0ABS=1.03e-4,G=9.81,NU=1.35e5,NU4=2.8e15,RF=2.2e-6,RE=5.5e-6,TAU=5*86400,KA=1.48e6,LAT0=0,LAT1=80;let F0=F0ABS,HEMI=1,START_DOY=317;
 // levels run top to bottom: 250, 300, 500, 700, 850 hPa (index 0..4). CC, VV, VI, MU are a consistent vertical-mode decomposition.
 const CC=[[-1.68e-10,1.68e-10,0,0,0],[6.72e-11,-8.4e-11,1.68e-11,0,0],[0,1.05e-11,-2.1e-11,1.05e-11,0],[0,0,1.2e-11,-2.8e-11,1.6e-11],[0,0,0,1.86666667e-11,-1.86666667e-11]],
 VV=[[-0.447213595,-0.561089679,0.526245959,0.160739864,0.917970979],[-0.447213595,-0.535097317,0.444413794,0.117443387,-0.396190595],[-0.447213595,-0.183245163,-0.573986077,-0.372085006,0.019003157],[-0.447213595,0.304427691,-0.164292554,0.741968369,-0.00107992194],[-0.447213595,0.522105568,0.411229267,-0.520965866,9.08692904e-05]],
 VI=[[-0.159719141,-0.399297853,-0.638876565,-0.559016994,-0.479157424],[-0.243200326,-0.579835305,-0.317705244,0.461832052,0.678908822],[0.195606137,0.412972602,-0.85340474,-0.21373696,0.45856296],[0.0479086171,0.087510188,-0.443600677,0.774004481,-0.465822609],[0.742372567,-0.801008517,0.0614721935,-0.0030567039,0.000220460788]],
 MU=[0,7.78256472e-12,2.61242933e-11,4.5252048e-11,2.40507761e-10];
 const VI5=Float64Array.from(VI.flat()),VV5=Float64Array.from(VV.flat());
-const $=s=>document.getElementById(s),LAT=j=>HEMI*(20+j*D/111200),ABS_LAT=j=>Math.abs(LAT(j));
-let mk,QZ,JQ,LZ,LP,QM,K1,K2,K3,TOP,TMP,PJ,QR,ZR,QZv,JQv,LZv,ELEV,ELEV0;
+const $=s=>document.getElementById(s),LAT=j=>HEMI*(LAT0+j*(LAT1-LAT0)/Math.max(1,NY-1)),ABS_LAT=j=>Math.abs(LAT(j));
+let mk,QZ,JQ,LZ,L4,LP,QM,K1,K2,K3,TOP,TMP,PJ,QR,ZR,QZv,JQv,LZv,L4v,ELEV,ELEV0;
 const UJ=[39,37,25,15,9];
 function blob(la0,lo0,R,A){const o=new Float64Array(N);for(let j=1;j<NY-1;j++){const la=LAT(j),dy=(la-la0)*111.2,cs=Math.cos(la*Math.PI/180);for(let i=0;i<NX;i++){let dl=Math.abs(((i*360/NX-lo0)%360+360)%360);if(dl>180)dl=360-dl;const dx=dl*111.2*cs;o[j*NX+i]=A*Math.exp(-(dx*dx+dy*dy)/(R*R))}}return o}
 function setupGrid(res,light,hemi){
   if(hemi!==undefined&&hemi!==null)HEMI=+hemi||1;F0=HEMI*F0ABS;
-  [NX,NY]=SIZES[res];N=NX*NY;D=250e3*112/NX;HMAX=Math.min(1500,Math.max(12,Math.floor(1.2e8/(10*N*8))));
+  [NX,NY]=SIZES[res];N=NX*NY;D=(LAT1-LAT0)*111200/Math.max(1,NY-1);HMAX=Math.min(1500,Math.max(12,Math.floor(1.2e8/(10*N*8))));
   XE=new Int32Array(NX);XW=new Int32Array(NX);for(let i=0;i<NX;i++){XE[i]=(i+1)%NX;XW[i]=(i+NX-1)%NX}
   OMM=[];RTM=[];for(let m=0;m<NLEV;m++){const rj=Math.min(.999,(2+2*Math.cos(Math.PI/NY))/(4+MU[m]*D*D)),om=2/(1+Math.sqrt(1-rj*rj))-.02;OMM.push(om);RTM.push(Math.max(.03,om-1))}
   const A=n=>new Float64Array(n),views=a=>[0,1,2,3,4].map(k=>a.subarray(k*N,(k+1)*N));
-  PJ=UJ.map(u0=>{const a=A(NY),u=j=>u0*Math.exp(-(((ABS_LAT(j)-48)/14)**2));for(let j=1;j<NY;j++)a[j]=a[j-1]-.5*(u(j-1)+u(j))*D;return a});
+  PJ=UJ.map(u0=>{const a=A(NY),u=j=>u0*Math.exp(-(((ABS_LAT(j)-45)/16)**2))*Math.max(0,(ABS_LAT(j)-8)/12);for(let j=1;j<NY;j++)a[j]=a[j-1]-.5*(u(j-1)+u(j))*D;return a});
   QR=[0,1,2,3,4].map(k=>{const a=A(NY);for(let j=1;j<NY-1;j++){let s=(PJ[k][j+1]+PJ[k][j-1]-2*PJ[k][j])/D/D;for(let m=0;m<NLEV;m++)s+=CC[k][m]*PJ[m][j];a[j]=s}a[0]=a[1];a[NY-1]=a[NY-2];return a});
   WN=[0,1,2,3,4].map(m=>{let s=0;for(let i=0;i<NLEV;i++)s+=VI[m][i]*PJ[i][NY-1];return s});
   ZR=new Float64Array(NY);for(let j=0;j<NY;j++)ZR[j]=1578+F0ABS/G*PJ[4][j];
   if(light)return; // the page itself only needs the grid constants; the heavy arrays live in the worker threads
   mk=nx=>{const p=new Float64Array(NLEV*N),z=new Float64Array(10*N);return{z,p,pm:new Float64Array(NLEV*N),pv:views(p),zv:views(z),p2:p.subarray(2*N,3*N),q:new Float64Array(N),x:new Float64Array(nx?0:NAUX*N),time:0}}; // z: 5 PV, Ts, Wlo, Wmid, snow, soil
-  QZ=A(NLEV*N);JQ=A(NLEV*N);LZ=A(NLEV*N);LP=A(N);QM=A(NLEV*N);K1=A(NLEV*N);K2=A(NLEV*N);K3=A(NLEV*N);TOP=A(N);TMP=mk(1);QZv=views(QZ);JQv=views(JQ);LZv=views(LZ);
+  QZ=A(NLEV*N);JQ=A(NLEV*N);LZ=A(NLEV*N);L4=A(NLEV*N);LP=A(N);QM=A(NLEV*N);K1=A(NLEV*N);K2=A(NLEV*N);K3=A(NLEV*N);TOP=A(N);TMP=mk(1);QZv=views(QZ);JQv=views(JQ);LZv=views(LZ);L4v=views(L4);
   const elev=A(N),M=(HEMI>0?[[40,-110,550,160,4200,15],[44,-114,420,140,3800,20],[48,-120,320,120,3200,10],[38,-119,220,90,4000,-15],[37,-106,300,120,3600,5],[35,-111,240,100,3400,25],[48,-122,200,80,2600,0],[63,-151,420,160,3000,30],[60,-140,320,140,2600,40],[36,-82,420,140,1800,35],[39,-79,340,110,1600,40],[44,-71,220,90,1800,20],[20,-100,280,140,3400,20],[25,-105,240,110,3800,15],[72,-40,700,320,3200,10],[66,-48,400,220,2600,-20],[76,-35,320,180,2400,0],[46,8,220,90,4200,40],[47,11,180,70,4000,50],[42,1,180,65,3200,90],[37,-4,160,60,3000,80],[31,5,280,110,3200,70],[42,44,200,85,4500,110],[39,46,180,70,4000,100],[33,50,320,120,3600,120],[36,68,300,120,5000,100],[29,84,420,180,7000,110],[35,78,400,180,5800,100],[28,87,360,160,7200,110],[33,95,380,180,5200,95],[42,78,300,140,4800,90],[48,88,280,120,4000,80],[50,96,240,110,3200,70],[55,100,300,140,2600,60],[62,105,340,160,2200,50],[36,138,160,70,3200,20],[37,128,150,60,2200,10],[42,143,140,55,2000,15],[62,10,280,110,2200,15],[65,18,240,95,2000,20],[68,25,220,90,1800,25],[45,7,130,55,3400,45],[40,72,200,90,4400,95],[27,88,260,120,6800,105],[32,80,300,140,6200,100],[34,88,1100,700,4800,100],[42,-105,900,600,1600,0],[58,95,1200,700,1000,0]]:[[-33,-70,420,160,5200,20],[-40,-72,300,120,2800,15],[-50,-73,280,100,2200,10],[-25,-65,260,140,4800,25],[-18,-68,220,100,4200,30],[-32,20,280,140,2800,-20],[-30,28,200,90,2800,15],[-25,30,180,80,2600,20],[-33,150,360,140,1800,30],[-36,148,280,120,1600,25],[-42,172,220,100,2200,40],[-44,170,180,80,2000,35],[-43,147,200,90,1400,20],[-54,-70,400,180,2000,15],[-78,0,2000,800,2800,0],[-75,120,1800,700,2600,0],[-72,-90,1600,600,2400,0],[-25,135,1100,700,400,0],[-20,30,900,600,800,0],[-45,70,800,500,500,0]]);;
   for(const[la0,lo0,rx,ry,h,ang] of M){const ca=Math.cos(ang*Math.PI/180),sa=Math.sin(ang*Math.PI/180),plateau=rx>800?0.7:1;
    for(let j=1;j<NY-1;j++){const la=LAT(j),dy0=(la-la0)*111.2,cs=Math.cos(la*Math.PI/180);
@@ -126,10 +126,13 @@ function qfromp(P,Z){for(let k=0;k<NLEV;k++){lapl(P.subarray(k*N,(k+1)*N),LP);fo
  if(j==0||j==NY-1)Z[k*N+c]=QR[k][j];else{let sum=LP[c];for(let m=0;m<NLEV;m++)sum+=CC[k][m]*P[m*N+c];Z[k*N+c]=sum}}}}
 function tend(S,dz,skip){const p=S.p,z=S.z;if(!skip)solve(S,ITL);
  for(let k=0;k<NLEV;k++){const o=k*N,tp=k==NLEV-1;for(let c=0;c<N;c++)QZ[o+c]=z[o+c]+(tp?TOP[c]:0);
-  jac(S.pv[k],QZv[k],JQv[k]);lapl(S.zv[k],LZv[k])}
+  jac(S.pv[k],QZv[k],JQv[k]);lapl(S.zv[k],LZv[k]);lapl(LZv[k],L4v[k])}
  lapl(S.pv[NLEV-1],LP);S.q.set(JQv[2]);
- for(let k=0;k<NLEV;k++)for(let j=1;j<NY-1;j++){const o=k*N+j*NX,rj=QR[k][j];let m=0;for(let i=0;i<NX;i++)m+=z[o+i];m/=NX;
-  for(let i=0;i<NX;i++){const c=o+i;dz[c]=-JQ[c]-BETA*(p[o+XE[i]]-p[o+XW[i]])/(2*D)-RF*(z[c]-m)-(m-rj)/TAU+NU*LZ[c]+FF[c]-(k==NLEV-1?RE*(.75+.5*LF[j*NX+i])*LP[j*NX+i]:0)}}}
+ for(let k=0;k<NLEV;k++)for(let j=1;j<NY-1;j++){const o=k*N+j*NX,rj=QR[k][j],ala=ABS_LAT(j);
+  // Sponges: QG invalid near equator; calm polar channel near wall.
+  const sponge=3e-5*Math.exp(-(((ala-0)/8)**2))+1.2e-5*Math.exp(-(((ala-LAT1)/7)**2));
+  let m=0;for(let i=0;i<NX;i++)m+=z[o+i];m/=NX;
+  for(let i=0;i<NX;i++){const c=o+i;dz[c]=-JQ[c]-BETA*(p[o+XE[i]]-p[o+XW[i]])/(2*D)-RF*(z[c]-m)-(m-rj)/TAU+NU*LZ[c]-NU4*L4[c]+FF[c]-sponge*(z[c]-m)-(k==NLEV-1?RE*(.75+.5*LF[j*NX+i])*LP[j*NX+i]:0)}}}
 // Third-order Runge-Kutta; S.p is kept consistent with S.z at the end of every substep, so the first stage needs no inversion.
 function sub(S,dt){const M=NLEV*N,T=TMP;
  tend(S,K1,true);
@@ -141,7 +144,10 @@ function sub(S,dt){const M=NLEV*N,T=TMP;
  solve(S,ITL)}
 function cfl(S){let m=0;const p=S.p;for(let k=0;k<3;k++){const o=k*N;for(let j=1;j<NY-1;j++){const r=o+j*NX;for(let i=0;i<NX;i++){const c=r+i,s=Math.abs(p[c+NX]-p[c-NX])+Math.abs(p[r+XE[i]]-p[r+XW[i]]);if(s>m)m=s}}}return m/(2*D)}
 // One model hour, split into as many substeps as the current wind speeds require.
-function step(S){physics(S,3600);const ns=Math.min(24,Math.max(1,Math.ceil(cfl(S)*3600/(1.2*D))));for(let i=0;i<ns;i++)sub(S,3600/ns);S.time=(S.time||0)+1;return ns}
+function step(S){physics(S,3600);let cf=cfl(S);
+ // Scale-selective diffusion when the CFL estimate is high (∇² damps extrema).
+ if(cf>140){const damp=Math.min(.2,(cf-140)/700);for(let k=0;k<NLEV;k++){lapl(S.zv[k],LZv[k]);for(let j=1;j<NY-1;j++){const o=k*N+j*NX;for(let i=0;i<NX;i++)S.z[o+i]+=damp*D*D*LZ[o+i]}}solve(S,ITL);cf=cfl(S)}
+ const ns=Math.min(48,Math.max(1,Math.ceil(cf*3600/(1.15*D))));for(let i=0;i<ns;i++)sub(S,3600/ns);S.time=(S.time||0)+1;return ns}
 function diag(S){const p=S.p,pm=S.pm;for(let c=0;c<N;c++)for(let m=0,b=0;m<NLEV;m++,b+=5)pm[m*N+c]=VI5[b]*p[c]+VI5[b+1]*p[N+c]+VI5[b+2]*p[2*N+c]+VI5[b+3]*p[3*N+c]+VI5[b+4]*p[4*N+c];
  solve(S,1e-8);jac(S.pv[2],S.zv[2],S.q)}
 // ---------- shared thermodynamics (used by the simulation threads and by the display code)
@@ -240,15 +246,16 @@ function physics(S,dt){const p=S.p,z=S.z,x=S.x,t=S.time||0,doy=START_DOY+t/24,de
    x[2*N+c]=P;x[3*N+c]=P*convFrac;x[4*N+c]=sdn;x[5*N+c]=cld;x[6*N+c]=z[SN+c];x[7*N+c]=z[SO+c];x[8*N+c]=z[WL+c];x[9*N+c]=z[WM+c]}}
  for(let c=0;c<N;c++){x[c]=z[TS+c];x[N+c]=z[WL+c]+z[WM+c]}}
 
-function seed(pr){const S=mk(),P=S.p,W=[[[4,1.6e7,0],[5,1.2e7,1],[6,.9e7,2.5]],[[4,.6e7,.5],[6,.5e7,2]],[[3,3e7,0],[5,.5e7,2]]][pr],AM=[1.3,1.2,1,.8,.6],PH=[.5,.3,0,-.2,-.4],BK=[1.2,1.1,1,.85,.7];
+function seed(pr){const S=mk(),P=S.p,W=[[[4,1.0e7,0],[5,.75e7,1],[6,.55e7,2.5]],[[4,.4e7,.5],[6,.35e7,2]],[[3,1.8e7,0],[5,.35e7,2]]][pr],AM=[1.15,1.08,1,.82,.65],PH=[.5,.3,0,-.2,-.4],BK=[1.1,1.05,1,.85,.7];
  for(let k=0;k<NLEV;k++)for(let j=0;j<NY;j++){const e=Math.exp(-(((ABS_LAT(j)-50)/12)**2));for(let i=0;i<NX;i++){let v=PJ[k][j];if(j>0&&j<NY-1)for(const[m,a,f]of W)v+=AM[k]*a*e*Math.cos(m*i*2*Math.PI/NX+f*HEMI+PH[k]);P[k*N+j*NX+i]=v}}
  if(pr==1)for(let k=0;k<NLEV;k++){const a=blob(HEMI*58,HEMI>0?340:160,1300,BK[k]*3.5e7*HEMI),b=blob(HEMI*38,HEMI>0?345:150,1200,-BK[k]*2.5e7*HEMI);for(let c=0;c<N;c++)P[k*N+c]+=a[c]+b[c]}
  qfromp(P,S.z);diag(S);initSurf(S);physics(S,0);return S}
 function seedAnalysis(sample){const S=mk(),P=S.p,bytes=b=>{const raw=atob(b),u=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)u[i]=raw.charCodeAt(i);return u},
  dec32=b=>new Float32Array(bytes(b).buffer),dec64=b=>new Float64Array(bytes(b).buffer);
  const rawP=bytes(sample.p),pp=rawP.byteLength===P.length*8?new Float64Array(rawP.buffer):new Float32Array(rawP.buffer);
- for(let c=0;c<Math.min(pp.length,P.length);c++)P[c]=pp[c];
- // Mild spectral taper on analysis noise
+ for(let k=0;k<NLEV;k++)for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const c=k*N+j*NX+i,v=c<pp.length&&Number.isFinite(pp[c])?pp[c]:PJ[k][j];
+  // Blend toward climatological jet so analysis starts stay well-behaved on the QG grid.
+  P[c]=.55*PJ[k][j]+.45*v}
  for(let c=0;c<P.length;c++)if(!Number.isFinite(P[c]))P[c]=0;
  qfromp(P,S.z);diag(S);initSurf(S);
  if(sample.wlo){const w=dec32(sample.wlo);for(let c=0;c<N;c++)if(Number.isFinite(w[c]))S.z[6*N+c]=Math.max(0,w[c])}
@@ -281,7 +288,7 @@ function handle(m){switch(m.t){
 <script>
 {const sc=document.createElement("script");sc.textContent=document.getElementById("model").textContent;document.head.appendChild(sc)}
 
-const VW={hemi:{p:20},arc:{p:45},hemiS:{p:-20,s:1},ant:{p:-55,s:1},aus:{a:110,b:180,c:-48,d:-10},samer:{a:-80,b:-40,c:-56,d:-20},saf:{a:10,b:50,c:-40,d:-15},socr:{a:-180,b:180,c:-65,d:-35},
+const VW={hemi:{p:0},arc:{p:45},hemiS:{p:0,s:1},ant:{p:-55,s:1},aus:{a:110,b:180,c:-48,d:-10},samer:{a:-80,b:-40,c:-56,d:-20},saf:{a:10,b:50,c:-40,d:-15},socr:{a:-180,b:180,c:-65,d:-35},
  eur:{a:-25,b:45,c:30,d:72},bri:{a:-14,b:12,c:48,d:62},med:{a:-10,b:42,c:28,d:48},sca:{a:0,b:50,c:54,d:80},eu:{a:-70,b:50,c:25,d:80},
  na:{a:-140,b:-50,c:22,d:75},usa:{a:-127,b:-65,c:22,d:52},usw:{a:-135,b:-100,c:30,d:62},use:{a:-105,b:-55,c:25,d:55},ala:{a:-170,b:-115,c:45,d:75},nat:{a:-80,b:-5,c:40,d:80},
  as:{a:80,b:170,c:20,d:72},jpn:{a:100,b:150,c:22,d:52},sib:{a:60,b:150,c:45,d:78},cas:{a:25,b:85,c:22,d:50},npac:{a:140,b:240,c:25,d:65}};
@@ -355,7 +362,7 @@ function derive(S,key){let o=DVP[key];if(!o||o.n!==N){o={n:N};for(const k of KS)
   return o}
 function arrows(x,V,vc,W,H,v){x.strokeStyle="rgba(0,0,0,.8)";x.lineWidth=1.2;const st=30;
  for(let py=st/2;py<H;py+=st)for(let px=st/2;px<W;px+=st){if(!px2ll(px,py,W,H))continue;
-  const fi=((glo%360+360)%360)/360*NX,fj=Math.min(Math.max((Math.abs(gla)-20)*111200/D,0),NY-1.001),u=samp(V[vc[0]],fi,fj),w=samp(V[vc[1]],fi,fj),s=Math.hypot(u,w);if(s<2)continue;
+  const fi=((glo%360+360)%360)/360*NX,fj=Math.min(Math.max((Math.abs(gla)-LAT0)/((LAT1-LAT0)/Math.max(1,NY-1)),0),NY-1.001),u=samp(V[vc[0]],fi,fj),w=samp(V[vc[1]],fi,fj),s=Math.hypot(u,w);if(s<2)continue;
   let dx=u,dy=-w;if(v.p){const t=glo*Math.PI/180;dx=u*Math.cos(t)-w*Math.sin(t);dy=-u*Math.sin(t)-w*Math.cos(t)}
   const m=Math.hypot(dx,dy),ux=dx/m,uy=dy/m,l=Math.min(st*.8,6+s*.5),x1=px+ux*l/2,y1=py+uy*l/2;
   x.beginPath();x.moveTo(px-ux*l/2,py-uy*l/2);x.lineTo(x1,y1);x.lineTo(x1-ux*5+uy*3,y1-uy*5-ux*3);x.moveTo(x1,y1);x.lineTo(x1-ux*5-uy*3,y1-uy*5+ux*3);x.stroke()}}
@@ -386,33 +393,33 @@ async function loadEnvAssets(){
 }
 function hemiKey(){return HEMI>0?"nh":"sh"}
 function upsampleField(src,nx,ny){
- const[nx0,ny0]=SIZES[1],d=250e3*112/nx,d0=250e3*112/nx0,out=new Float32Array(nx*ny);
+ const[nx0,ny0]=SIZES[1],out=new Float32Array(nx*ny);
  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
-  const fx=i*nx0/nx,fy=Math.min(j*d/d0,ny0-1.001),i0=Math.floor(fx),j0=Math.floor(fy),u=fx-i0,v=fy-j0,i1=(i0+1)%nx0;
-  out[j*nx+i]=(src[j0*nx0+i0]*(1-u)+src[j0*nx0+i1]*u)*(1-v)+(src[(j0+1)*nx0+i0]*(1-u)+src[(j0+1)*nx0+i1]*u)*v}
+  const fx=i*nx0/nx,fy=Math.min(j*(ny0-1)/Math.max(1,ny-1),ny0-1.001),i0=Math.floor(fx),j0=Math.floor(fy),u=fx-i0,v=fy-j0,i1=(i0+1)%nx0;
+  out[j*nx+i]=(src[j0*nx0+i0]*(1-u)+src[j0*nx0+i1]*u)*(1-v)+(src[Math.min(j0+1,ny0-1)*nx0+i0]*(1-u)+src[Math.min(j0+1,ny0-1)*nx0+i1]*u)*v}
  return out}
 function landMask(res){const key=hemiKey()+"|"+res;if(LANDC[key])return LANDC[key];
  const pack=ENV_PACK[hemiKey()];
  if(pack){const land0=b64f32(pack.land);LANDC[key]=res===1?land0:upsampleField(land0,...SIZES[res]);return LANDC[key]}
- const[nx,ny]=SIZES[res],d=250e3*112/nx,n=nx*ny,m=new Float32Array(n);
- const dl=360/nx/3,da=d/111200/3;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let k=0;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)if(isLand(i*360/nx+a*dl,HEMI*(20+j*d/111200+b*da)))k++;m[j*nx+i]=k/9}
+ const[nx,ny]=SIZES[res],d=(LAT1-LAT0)*111200/Math.max(1,ny-1),n=nx*ny,m=new Float32Array(n);
+ const dl=360/nx/3,da=d/111200/3;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let k=0;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)if(isLand(i*360/nx+a*dl,HEMI*(LAT0+(j+b/3)*(LAT1-LAT0)/Math.max(1,ny-1))))k++;m[j*nx+i]=k/9}
  return LANDC[key]=m}
 function buildEnv(res){const key=hemiKey()+"|"+res;if(ENVC[key]&&ENVC[key].n===SIZES[res][0]*SIZES[res][1])return ENVC[key];
- const[nx,ny]=SIZES[res],d=250e3*112/nx,n=nx*ny,land=landMask(res),elev=new Float32Array(n),sst=new Float32Array(n),tsfc=new Float32Array(n);
+ const[nx,ny]=SIZES[res],d=(LAT1-LAT0)*111200/Math.max(1,ny-1),n=nx*ny,land=landMask(res),elev=new Float32Array(n),sst=new Float32Array(n),tsfc=new Float32Array(n);
  const pack=ENV_PACK[hemiKey()];
  if(pack){const e0=b64f32(pack.elev),s0=b64f32(pack.sst);const e=res===1?e0:upsampleField(e0,nx,ny),s=res===1?s0:upsampleField(s0,nx,ny);
   elev.set(e);sst.set(s);
-  for(let j=0;j<ny;j++){const la=HEMI*(20+j*d/111200),ala=Math.abs(la);for(let i=0;i<nx;i++){const c=j*nx+i,lf=land[c],lo=i*360/nx;
+  for(let j=0;j<ny;j++){const la=HEMI*(LAT0+j*(LAT1-LAT0)/Math.max(1,ny-1)),ala=Math.abs(la);for(let i=0;i<nx;i++){const c=j*nx+i,lf=land[c],lo=i*360/nx;
    tsfc[c]=lf>.45?(22-.58*(ala-25)-Math.min(elev[c],5000)*.0062):sst[c]-.4;
    if(lf>.45&&ala>48)tsfc[c]-=(ala-48)*.35}}
   return ENVC[key]={n,elev,land,sst,tsfc}}
  // procedural fallback
  const M=HEMI>0?[[40,-110,550,160,4200,15],[48,-120,320,120,3200,10],[29,84,420,180,7000,110],[46,8,220,90,4200,40],[34,88,1100,700,4800,100],[42,-105,900,600,1600,0]]:[[-33,-70,420,160,5200,20],[-33,150,360,140,1800,30],[-32,20,280,140,2800,-20],[-78,0,2000,800,2800,0]];
  for(const[la0,lo0,rx,ry,h,ang]of M){const ca=Math.cos(ang*Math.PI/180),sa=Math.sin(ang*Math.PI/180),plateau=rx>800?.7:1;
-  for(let j=1;j<ny-1;j++){const la=HEMI*(20+j*d/111200),dy0=(la-la0)*111.2,cs=Math.cos(la*Math.PI/180);
+  for(let j=1;j<ny-1;j++){const la=HEMI*(LAT0+j*(LAT1-LAT0)/Math.max(1,ny-1)),dy0=(la-la0)*111.2,cs=Math.cos(la*Math.PI/180);
    for(let i=0;i<nx;i++){let dl=((i*360/nx-lo0)%360+360)%360;if(dl>180)dl-=360;const dx0=dl*111.2*cs,x=dx0*ca+dy0*sa,y=-dx0*sa+dy0*ca,r2=(x*x)/(rx*rx)+(y*y)/(ry*ry);if(r2<6){const c=j*nx+i,v=h*plateau*Math.exp(-r2);if(v>elev[c])elev[c]=v}}}}
  const ld=(a,b)=>{let x=Math.abs((((a-b)%360)+360)%360);return x>180?360-x:x};
- for(let j=0;j<ny;j++){const la=HEMI*(20+j*d/111200),ala=Math.abs(la);for(let i=0;i<nx;i++){const c=j*nx+i,lo=i*360/nx,lf=land[c];
+ for(let j=0;j<ny;j++){const la=HEMI*(LAT0+j*(LAT1-LAT0)/Math.max(1,ny-1)),ala=Math.abs(la);for(let i=0;i<nx;i++){const c=j*nx+i,lo=i*360/nx,lf=land[c];
   if(lf<.25)elev[c]*=.08;else if(lf<.6)elev[c]*=.35+.65*lf;
   let s=24.5-.32*(ala-20)-.004*(ala-20)*(ala-20);
   if(HEMI>0)s+=7.5*Math.exp(-(((ala-37)/9)**2)-(ld(lo,-68)/14)**2);else s+=5*Math.exp(-(((ala-40)/10)**2)-(ld(lo,-50)/16)**2);
@@ -433,7 +440,7 @@ const GC={};
 // Per-pixel sampling weights depend only on the region, canvas size and grid, so they are built once and reused every frame.
 function grid(cv,W,H){const key=$("reg").value+"|"+W+"x"+H+"|"+NX+"x"+NY,g=GC[cv.id];if(g&&g.key==key)return g;
  const n=W*H,I0=new Int32Array(n),I1=new Int32Array(n),R0=new Int32Array(n),U=new Float32Array(n),V=new Float32Array(n),ok=new Uint8Array(n);
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(!px2ll(x,y,W,H))continue;const k=y*W+x,fi=((glo%360+360)%360)/360*NX,fj=Math.min(Math.max((Math.abs(gla)-20)*111200/D,0),NY-1.001),i0=Math.floor(fi);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(!px2ll(x,y,W,H))continue;const k=y*W+x,fi=((glo%360+360)%360)/360*NX,fj=Math.min(Math.max((Math.abs(gla)-LAT0)/((LAT1-LAT0)/Math.max(1,NY-1)),0),NY-1.001),i0=Math.floor(fi);
   ok[k]=1;I0[k]=i0%NX;I1[k]=(i0+1)%NX;R0[k]=Math.floor(fj)*NX;U[k]=fi-i0;V[k]=fj-Math.floor(fj)}
  return GC[cv.id]={key,I0,I1,R0,U,V,ok}}
 function sg(a,g,k){const r=g.R0[k],i0=g.I0[k],i1=g.I1[k],u=g.U[k],v=g.V[k];return(a[r+i0]*(1-u)+a[r+i1]*u)*(1-v)+(a[r+NX+i0]*(1-u)+a[r+NX+i1]*u)*v}
@@ -542,7 +549,7 @@ function loop(t){const e=Math.min(100,t-last);last=t;
  requestAnimationFrame(loop)}
 for(const id of["c0","c1"])$(id).onpointermove=e=>{if(pk)return;const c=e.target,r=c.getBoundingClientRect();
  if(!c.dv||!px2ll((e.clientX-r.left)/r.width*c.width,(e.clientY-r.top)/r.height*c.height,c.width,c.height))return;
- const fi=((glo%360+360)%360)/360*NX,fj=Math.min(Math.max((Math.abs(gla)-20)*111200/D,0),NY-1.001),lw=((glo+180)%360+360)%360-180,ly=LY[$("lay").value];
+ const fi=((glo%360+360)%360)/360*NX,fj=Math.min(Math.max((Math.abs(gla)-LAT0)/((LAT1-LAT0)/Math.max(1,NY-1)),0),NY-1.001),lw=((glo+180)%360+360)%360-180,ly=LY[$("lay").value];
  $("hv").textContent=Math.abs(gla).toFixed(1)+(gla<0?"°S ":"°N ")+Math.abs(lw).toFixed(1)+(lw<0?"°W":"°E")+" · "+ly.n+" "+samp(c.dv[ly.k],fi,fj).toFixed(ly.u=="%"||ly.u=="m"?0:1)+" "+ly.u+" · 500 hPa "+samp(c.dv.z2,fi,fj).toFixed(0)+" m"};
 exec(async()=>{await loadEnvAssets();syncHemiMaps();setupGrid(1,true,1);size();await init("0")});requestAnimationFrame(loop);
 </script></body></html>
