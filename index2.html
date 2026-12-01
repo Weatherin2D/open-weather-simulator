@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Open-ended Weather Simulator</title>
+<style>
+:root{--bg:#eef1f4;--pn:#fff;--fg:#14202b;--mu:#5b6b7b;--ln:#d3dae1;--ac:#0b6bcb;--ac2:#c2410c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d131a;--pn:#151d27;--fg:#e4ebf2;--mu:#8a9aab;--ln:#263241;--ac:#5aa9f0;--ac2:#f0a35a}}
+:root[data-theme="dark"]{--bg:#0d131a;--pn:#151d27;--fg:#e4ebf2;--mu:#8a9aab;--ln:#263241;--ac:#5aa9f0;--ac2:#f0a35a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:14px}
+h1{font-size:19px;margin:0}
+.sub{color:var(--mu);margin:2px 0 12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:8px 10px;margin-bottom:8px}
+.bar label{color:var(--mu);display:flex;align-items:center;gap:5px}
+button,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--ln);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+button.go{border-color:var(--ac2);color:var(--ac2);font-weight:600}
+.maps{display:flex;gap:8px;flex-wrap:wrap}
+.m{flex:1 1 340px;min-width:0}
+.m b{display:block;margin:2px 0 3px}
+canvas{width:100%;display:block;border:1px solid var(--ln);border-radius:6px;background:#05080c;touch-action:none}
+#tl{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:8px;background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:8px 10px}
+#sl{flex:1 1 200px}
+.note{color:var(--mu);font-size:12.5px;margin-top:8px;max-width:90ch}
+</style></head><body><main>
+<h1>Open-ended weather simulator</h1>
+<div class="sub">Edit the atmosphere, run it as long as you like, and make any moment the new start.</div>
+<div class="bar">
+<button id="pl">▶ Play</button>
+<label>Speed <select id="sp"><option>1<option>3<option selected>6<option>12<option>24<option>48<option>96</select> h/s</label>
+<label title="Solar heating with a day and night cycle, surface temperature and sensible heat"><input type="checkbox" id="sol" checked> Daylight heating</label>
+<label title="Column water, evaporation, rain, convection and latent heating"><input type="checkbox" id="moi" checked> Moisture &amp; convection</label>
+<label>Start <select id="pre"><option value="0">Waves on a jet<option value="1">Blocking high<option value="2">Deep trough</select></label>
+<label>Map <select id="reg"><optgroup label="Hemisphere"><option value="hemi">Northern Hemisphere<option value="arc">Arctic (north of 45°N)</optgroup><optgroup label="Europe"><option value="eur">Western Europe<option value="bri">British Isles<option value="med">Mediterranean<option value="sca">Scandinavia<option value="eu">Atlantic–Europe (wide)</optgroup><optgroup label="Americas"><option value="usa">Contiguous US<option value="usw">Western US &amp; Canada<option value="use">Eastern US &amp; Canada<option value="ala">Alaska &amp; NE Pacific<option value="na">North America (wide)<option value="nat">North Atlantic &amp; Greenland</optgroup><optgroup label="Asia and Pacific"><option value="jpn">China, Korea &amp; Japan<option value="sib">Siberia<option value="cas">Central Asia &amp; Middle East<option value="as">East Asia (wide)<option value="npac">North Pacific</optgroup></select></label>
+<label>Resolution <select id="res"><option value="0">Low (56×14, ~500 km)<option value="1" selected>Medium (112×28, ~250 km)<option value="2">High (224×56, ~125 km)<option value="3">Very high (448×112, ~60 km)<option value="4">Ultra (672×168, ~40 km)<option value="5">Extreme (896×224, ~30 km)</select></label>
+<label>Layer <select id="lay"><optgroup label="Pressure and height"><option value="z4">250 hPa height<option value="z3">300 hPa height<option value="z2" selected>500 hPa height<option value="z1">700 hPa height<option value="z0">850 hPa height<option value="mslp">Sea-level pressure</optgroup><optgroup label="Temperature"><option value="t2">2 m<option value="t0">850 hPa<option value="t1">700 hPa<option value="t5">500 hPa<option value="t3">300 hPa<option value="t4">250 hPa</optgroup><optgroup label="Wind"><option value="w10">10 m<option value="w0">850 hPa<option value="w1">700 hPa<option value="w2">500 hPa<option value="w3">300 hPa<option value="w4">250 hPa</optgroup><optgroup label="Rain, snow, cloud"><option value="rain">Rain<option value="snow">Snow<option value="cl">Cloud, total<option value="cll">Cloud, low<option value="clm">Cloud, mid<option value="clh">Cloud, high</optgroup><optgroup label="Surface, moisture, convection"><option value="ts">Surface temperature<option value="pw">Precipitable water<option value="sw">Solar radiation at the surface<option value="pcv">Convective rain</optgroup><optgroup label="Severe Weather"><option value="cape">CAPE (instability)</option><option value="cinh">CINH (inhibition)</option><option value="lgt">Lightning probability</option></optgroup><optgroup label="Environment"><option value="elev">Terrain elevation</option><option value="land">Land fraction</option><option value="sst">Sea-surface temperature</option><option value="tsfc">Surface climate temperature</option></optgroup></select></label>
+<label>Opacity <input id="op" type="range" min="0" max="100" value="100"></label>
+<label>Palette <select id="pal"><option value="default">Default<option value="colorblind">Colorblind<option value="grayscale">Grayscale<option value="inverted">Inverted</select></label>
+<label>Show <select id="vw"><option value="2">Both<option value="1">Your run<option value="0">Original<option value="3">Difference</select></label>
+</div>
+<div class="bar"><b>Edit Your run</b>
+<button data-tool="warm">Warm</button><button data-tool="cool">Cool</button><button data-tool="low">Add low</button><button data-tool="high">Add high</button><button data-tool="move">Move L/H</button>
+<label>Strength <input id="str" type="range" min="1" max="10" value="5"></label>
+<button id="rs" title="Discard edits: Your run becomes the Original again">↺ Reset edits</button>
+<button id="ns" class="go" title="Original restarts from this moment too">★ Make this the new start</button>
+<button id="sv" title="Save current state to file">💾 Save</button>
+<button id="ld" title="Load state from file">📂 Load</button>
+<button id="fs" title="Toggle fullscreen mode">⛶ Fullscreen</button>
+</div>
+<div class="maps">
+<div class="m" id="mo"><b>Original</b><canvas id="c0"></canvas></div>
+<div class="m" id="mu"><b id="lb">Your run</b><canvas id="c1"></canvas></div>
+</div>
+<div id="cb" style="margin-top:8px"></div><div id="tl"><span id="tm"></span><input id="sl" type="range" min="0" max="0" value="0" aria-label="Timeline"><span id="info"></span></div>
+<div class="note" id="ln"></div><div class="note" id="hv">Hover a map to read values.</div>
+<div class="note">Pick Warm, Cool, Add low or Add high, then click Your run. For Move L/H, click a high or low, then click where it should go. Scrub the timeline back and edit to branch from that moment. Prototype: synthetic start state (not real GFS data yet). The model simulates three-dimensional flow on five levels (250, 300, 500, 700 and 850 hPa), now with daylight heating (solar angle, day and night, surface temperature), moisture, rain, convection and latent heating. Moisture is one column-water field, and convection is a simple scheme triggered by CAPE, so treat rain and storms as indicative. Coastlines are coarse hand-drawn outlines, with no borders yet. The model covers 20–80°N only. Your run and the Original run compute in separate threads. Very high, Ultra and Extreme resolutions are much slower and need a lot of memory (Extreme uses roughly 0.5 GB or more), so use them for short runs. Terrain, land/sea contrast and SST climate also force drag, orographic rain and the surface energy budget.</div>
+</main>
+<script id="model" type="text/plain">
+
+let NX,NY,N,D=250e3,ITL=.07,HMAX=500,XE,XW,OMM,RTM,WN;
+const SIZES=[[56,14],[112,28],[224,56],[448,112],[672,168],[896,224]];
+const NLEV=5,BETA=1.62e-11,F0=1.03e-4,G=9.81,NU=3e4,RF=8e-7,RE=4.6e-6,TAU=8*86400,KA=1.48e6;
+// levels run top to bottom: 250, 300, 500, 700, 850 hPa (index 0..4). CC, VV, VI, MU are a consistent vertical-mode decomposition.
+const CC=[[-1.68e-10,1.68e-10,0,0,0],[6.72e-11,-8.4e-11,1.68e-11,0,0],[0,1.05e-11,-2.1e-11,1.05e-11,0],[0,0,1.2e-11,-2.8e-11,1.6e-11],[0,0,0,1.86666667e-11,-1.86666667e-11]],
+VV=[[-0.447213595,-0.561089679,0.526245959,0.160739864,0.917970979],[-0.447213595,-0.535097317,0.444413794,0.117443387,-0.396190595],[-0.447213595,-0.183245163,-0.573986077,-0.372085006,0.019003157],[-0.447213595,0.304427691,-0.164292554,0.741968369,-0.00107992194],[-0.447213595,0.522105568,0.411229267,-0.520965866,9.08692904e-05]],
+VI=[[-0.159719141,-0.399297853,-0.638876565,-0.559016994,-0.479157424],[-0.243200326,-0.579835305,-0.317705244,0.461832052,0.678908822],[0.195606137,0.412972602,-0.85340474,-0.21373696,0.45856296],[0.0479086171,0.087510188,-0.443600677,0.774004481,-0.465822609],[0.742372567,-0.801008517,0.0614721935,-0.0030567039,0.000220460788]],
+MU=[0,7.78256472e-12,2.61242933e-11,4.5252048e-11,2.40507761e-10];
+const VI5=Float64Array.from(VI.flat()),VV5=Float64Array.from(VV.flat());
+const $=s=>document.getElementById(s),LAT=j=>20+j*D/111200;
+let mk,QZ,JQ,LZ,LP,QM,K1,K2,K3,TOP,TMP,PJ,QR,ZR,QZv,JQv,LZv,ELEV,ELEV0;
+const UJ=[39,37,25,15,9];
+function blob(la0,lo0,R,A){const o=new Float64Array(N);for(let j=1;j<NY-1;j++){const la=LAT(j),dy=(la-la0)*111.2,cs=Math.cos(la*Math.PI/180);for(let i=0;i<NX;i++){let dl=Math.abs(((i*360/NX-lo0)%360+360)%360);if(dl>180)dl=360-dl;const dx=dl*111.2*cs;o[j*NX+i]=A*Math.exp(-(dx*dx+dy*dy)/(R*R))}}return o}
+function setupGrid(res,light){
+  [NX,NY]=SIZES[res];N=NX*NY;D=250e3*112/NX;HMAX=Math.min(1500,Math.max(12,Math.floor(1.2e8/(7*N*8))));
+  XE=new Int32Array(NX);XW=new Int32Array(NX);for(let i=0;i<NX;i++){XE[i]=(i+1)%NX;XW[i]=(i+NX-1)%NX}
+  OMM=[];RTM=[];for(let m=0;m<NLEV;m++){const rj=Math.min(.999,(2+2*Math.cos(Math.PI/NY))/(4+MU[m]*D*D)),om=2/(1+Math.sqrt(1-rj*rj))-.02;OMM.push(om);RTM.push(Math.max(.03,om-1))}
+  const A=n=>new Float64Array(n),views=a=>[0,1,2,3,4].map(k=>a.subarray(k*N,(k+1)*N));
+  PJ=UJ.map(u0=>{const a=A(NY),u=j=>u0*Math.exp(-(((LAT(j)-48)/14)**2));for(let j=1;j<NY;j++)a[j]=a[j-1]-.5*(u(j-1)+u(j))*D;return a});
+  QR=[0,1,2,3,4].map(k=>{const a=A(NY);for(let j=1;j<NY-1;j++){let s=(PJ[k][j+1]+PJ[k][j-1]-2*PJ[k][j])/D/D;for(let m=0;m<NLEV;m++)s+=CC[k][m]*PJ[m][j];a[j]=s}a[0]=a[1];a[NY-1]=a[NY-2];return a});
+  WN=[0,1,2,3,4].map(m=>{let s=0;for(let i=0;i<NLEV;i++)s+=VI[m][i]*PJ[i][NY-1];return s});
+  ZR=new Float64Array(NY);for(let j=0;j<NY;j++)ZR[j]=1578+F0/G*PJ[4][j];
+  if(light)return; // the page itself only needs the grid constants; the heavy arrays live in the worker threads
+  mk=nx=>{const p=new Float64Array(NLEV*N),z=new Float64Array(7*N);return{z,p,pm:new Float64Array(NLEV*N),pv:views(p),zv:views(z),p2:p.subarray(2*N,3*N),q:new Float64Array(N),x:new Float64Array(nx?0:NAUX*N),time:0}}; // z holds 5 levels of PV, then surface temperature and column water
+  QZ=A(NLEV*N);JQ=A(NLEV*N);LZ=A(NLEV*N);LP=A(N);QM=A(NLEV*N);K1=A(NLEV*N);K2=A(NLEV*N);K3=A(NLEV*N);TOP=A(N);TMP=mk(1);QZv=views(QZ);JQv=views(JQ);LZv=views(LZ);
+  const elev=A(N),M=[[40,-110,550,160,4200,15],[44,-114,420,140,3800,20],[48,-120,320,120,3200,10],[38,-119,220,90,4000,-15],[37,-106,300,120,3600,5],[35,-111,240,100,3400,25],[48,-122,200,80,2600,0],[63,-151,420,160,3000,30],[60,-140,320,140,2600,40],[36,-82,420,140,1800,35],[39,-79,340,110,1600,40],[44,-71,220,90,1800,20],[20,-100,280,140,3400,20],[25,-105,240,110,3800,15],[72,-40,700,320,3200,10],[66,-48,400,220,2600,-20],[76,-35,320,180,2400,0],[46,8,220,90,4200,40],[47,11,180,70,4000,50],[42,1,180,65,3200,90],[37,-4,160,60,3000,80],[31,5,280,110,3200,70],[42,44,200,85,4500,110],[39,46,180,70,4000,100],[33,50,320,120,3600,120],[36,68,300,120,5000,100],[29,84,420,180,7000,110],[35,78,400,180,5800,100],[28,87,360,160,7200,110],[33,95,380,180,5200,95],[42,78,300,140,4800,90],[48,88,280,120,4000,80],[50,96,240,110,3200,70],[55,100,300,140,2600,60],[62,105,340,160,2200,50],[36,138,160,70,3200,20],[37,128,150,60,2200,10],[42,143,140,55,2000,15],[62,10,280,110,2200,15],[65,18,240,95,2000,20],[68,25,220,90,1800,25],[45,7,130,55,3400,45],[40,72,200,90,4400,95],[27,88,260,120,6800,105],[32,80,300,140,6200,100],[34,88,1100,700,4800,100],[42,-105,900,600,1600,0],[58,95,1200,700,1000,0]];
+  for(const[la0,lo0,rx,ry,h,ang] of M){const ca=Math.cos(ang*Math.PI/180),sa=Math.sin(ang*Math.PI/180),plateau=rx>800?0.7:1;
+   for(let j=1;j<NY-1;j++){const la=LAT(j),dy0=(la-la0)*111.2,cs=Math.cos(la*Math.PI/180);
+    for(let i=0;i<NX;i++){let dl=((i*360/NX-lo0)%360+360)%360;if(dl>180)dl-=360;const dx0=dl*111.2*cs,x=dx0*ca+dy0*sa,y=-dx0*sa+dy0*ca,r2=(x*x)/(rx*rx)+(y*y)/(ry*ry);if(r2<6){const c=j*NX+i,v=h*plateau*Math.exp(-r2);if(v>elev[c])elev[c]=v}}}}
+  OGX=A(N);OGY=A(N);FF=A(NLEV*N);UWm=A(N);VWm=A(N);WA=A(N);LF=A(N);SSTC=A(N);ELEV=elev;ELEV0=A(N);ELEV0.set(elev);
+  const ld=(a,b)=>{let d=Math.abs((((a-b)%360)+360)%360);return d>180?360-d:d};
+  for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const c=j*NX+i,la=LAT(j),lo=i*360/NX;
+   let sst=24.5-0.32*(la-20)-0.004*(la-20)*(la-20);
+   sst+=7.5*Math.exp(-(((la-37)/9)**2)-(ld(lo,-68)/14)**2)+5.5*Math.exp(-(((la-32)/10)**2)-(ld(lo,-72)/22)**2)+4*Math.exp(-(((la-26)/8)**2)-(ld(lo,-88)/12)**2);
+   sst+=6.5*Math.exp(-(((la-35)/8)**2)-(ld(lo,148)/12)**2)+3.5*Math.exp(-(((la-40)/10)**2)-(ld(lo,155)/18)**2)+3*Math.exp(-(((la-55)/9)**2)-(ld(lo,-30)/18)**2);
+   sst-=5*Math.exp(-(((la-33)/9)**2)-(ld(lo,-124)/9)**2)+4*Math.exp(-(((la-28)/9)**2)-(ld(lo,-17)/10)**2)+3.5*Math.exp(-(((la-42)/10)**2)-(ld(lo,148)/12)**2);
+   if(la>68)sst=Math.min(sst,0.5-(la-68)*.7);
+   SSTC[c]=Math.max(-1.8,Math.min(32,sst));TOP[c]=F0/8000*elev[c];
+   if(j>0&&j<NY-1){OGX[c]=(elev[j*NX+XE[i]]-elev[j*NX+XW[i]])/(2*D);OGY[c]=(elev[c+NX]-elev[c-NX])/(2*D)}}
+}
+
+function lapl(a,o){const k=1/(D*D);for(let j=1;j<NY-1;j++){const r=j*NX;for(let i=0;i<NX;i++){const c=r+i;o[c]=(a[r+XE[i]]+a[r+XW[i]]+a[c+NX]+a[c-NX]-4*a[c])*k}}}
+function jac(a,b,o){const k=1/(12*D*D);
+ for(let j=1;j<NY-1;j++){const r=j*NX;for(let i=0;i<NX;i++){const e=XE[i],w=XW[i],c=r+i,n=c+NX,s=c-NX,ce=r+e,cw=r+w,ne=r+NX+e,nw=r+NX+w,se=r-NX+e,sw=r-NX+w;
+  const j1=(a[ce]-a[cw])*(b[n]-b[s])-(a[n]-a[s])*(b[ce]-b[cw]);
+  const j2=a[ce]*(b[ne]-b[se])-a[cw]*(b[nw]-b[sw])-a[n]*(b[ne]-b[nw])+a[s]*(b[se]-b[sw]);
+  const j3=a[ne]*(b[n]-b[ce])-a[sw]*(b[cw]-b[s])-a[nw]*(b[n]-b[cw])+a[se]*(b[ce]-b[s]);
+  o[c]=(j1+j2+j3)*k}}}
+// Inversion: modal Helmholtz solves by SOR. Each mode uses its own over-relaxation factor and sweep count, warm-started from the previous solution.
+function solve(S,tol){const z=S.z,p=S.p,pm=S.pm,dd=D*D,lt=Math.log(tol);
+ for(let c=0;c<N;c++){const z0=z[c],z1=z[N+c],z2=z[2*N+c],z3=z[3*N+c],z4=z[4*N+c];
+  for(let m=0,b=0;m<NLEV;m++,b+=5)QM[m*N+c]=dd*(VI5[b]*z0+VI5[b+1]*z1+VI5[b+2]*z2+VI5[b+3]*z3+VI5[b+4]*z4)}
+ for(let m=0;m<NLEV;m++){const o=m*N,A=1-OMM[m],B=OMM[m]/(4+MU[m]*dd),its=Math.max(1,Math.ceil(lt/Math.log(RTM[m])));
+  for(let i=0;i<NX;i++){pm[o+i]=0;pm[o+(NY-1)*NX+i]=WN[m]}
+  for(let k=0;k<its;k++)for(let j=1;j<NY-1;j++){const r=o+j*NX;for(let i=0;i<NX;i++){const c=r+i;pm[c]=A*pm[c]+B*(pm[r+XE[i]]+pm[r+XW[i]]+pm[c+NX]+pm[c-NX]-QM[c])}}}
+ for(let c=0;c<N;c++){const a0=pm[c],a1=pm[N+c],a2=pm[2*N+c],a3=pm[3*N+c],a4=pm[4*N+c];
+  for(let k=0,b=0;k<NLEV;k++,b+=5)p[k*N+c]=VV5[b]*a0+VV5[b+1]*a1+VV5[b+2]*a2+VV5[b+3]*a3+VV5[b+4]*a4}}
+function qfromp(P,Z){for(let k=0;k<NLEV;k++){lapl(P.subarray(k*N,(k+1)*N),LP);for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const c=j*NX+i;
+ if(j==0||j==NY-1)Z[k*N+c]=QR[k][j];else{let sum=LP[c];for(let m=0;m<NLEV;m++)sum+=CC[k][m]*P[m*N+c];Z[k*N+c]=sum}}}}
+function tend(S,dz,skip){const p=S.p,z=S.z;if(!skip)solve(S,ITL);
+ for(let k=0;k<NLEV;k++){const o=k*N,tp=k==NLEV-1;for(let c=0;c<N;c++)QZ[o+c]=z[o+c]+(tp?TOP[c]:0);
+  jac(S.pv[k],QZv[k],JQv[k]);lapl(S.zv[k],LZv[k])}
+ lapl(S.pv[NLEV-1],LP);S.q.set(JQv[2]);
+ for(let k=0;k<NLEV;k++)for(let j=1;j<NY-1;j++){const o=k*N+j*NX,rj=QR[k][j];let m=0;for(let i=0;i<NX;i++)m+=z[o+i];m/=NX;
+  for(let i=0;i<NX;i++){const c=o+i;dz[c]=-JQ[c]-BETA*(p[o+XE[i]]-p[o+XW[i]])/(2*D)-RF*(z[c]-m)-(m-rj)/TAU+NU*LZ[c]+FF[c]-(k==NLEV-1?RE*(.75+.5*LF[j*NX+i])*LP[j*NX+i]:0)}}}
+// Third-order Runge-Kutta; S.p is kept consistent with S.z at the end of every substep, so the first stage needs no inversion.
+function sub(S,dt){const M=NLEV*N,T=TMP;
+ tend(S,K1,true);
+ for(let c=0;c<M;c++)T.z[c]=S.z[c]+.5*dt*K1[c];T.p.set(S.p);T.pm.set(S.pm);
+ tend(T,K2,false);
+ for(let c=0;c<M;c++)T.z[c]=S.z[c]+dt*(2*K2[c]-K1[c]);
+ tend(T,K3,false);
+ for(let c=0;c<M;c++)S.z[c]+=dt/6*(K1[c]+4*K2[c]+K3[c]);
+ solve(S,ITL)}
+function cfl(S){let m=0;const p=S.p;for(let k=0;k<3;k++){const o=k*N;for(let j=1;j<NY-1;j++){const r=o+j*NX;for(let i=0;i<NX;i++){const c=r+i,s=Math.abs(p[c+NX]-p[c-NX])+Math.abs(p[r+XE[i]]-p[r+XW[i]]);if(s>m)m=s}}}return m/(2*D)}
+// One model hour, split into as many substeps as the current wind speeds require.
+function step(S){physics(S,3600);const ns=Math.min(24,Math.max(1,Math.ceil(cfl(S)*3600/(1.2*D))));for(let i=0;i<ns;i++)sub(S,3600/ns);S.time=(S.time||0)+1;return ns}
+function diag(S){const p=S.p,pm=S.pm;for(let c=0;c<N;c++)for(let m=0,b=0;m<NLEV;m++,b+=5)pm[m*N+c]=VI5[b]*p[c]+VI5[b+1]*p[N+c]+VI5[b+2]*p[2*N+c]+VI5[b+3]*p[3*N+c]+VI5[b+4]*p[4*N+c];
+ solve(S,1e-8);jac(S.pv[2],S.zv[2],S.q)}
+// ---------- shared thermodynamics (used by the simulation threads and by the display code)
+const PL=[250,300,500,700,850],TR=[-42,-33,-6,12,22],KTK=[0,1,2,3].map(k=>F0/(287*Math.log(PL[k+1]/PL[k]))),ZREF=[0,0,0,0,1578],PIK=PL.map(q=>Math.pow(1000/q,.286)),cl01=x=>x<0?0:x>1?1:x;
+for(let k=3;k>=0;k--)ZREF[k]=ZREF[k+1]+29.27*Math.log(PL[k+1]/PL[k])*((TR[k]+TR[k+1])/2+273.15);
+const es=t=>6.112*Math.exp(17.67*t/(t+243.5)),rsat=(t,q)=>{const e=es(t);return .622*e/(q-e)};
+const TKA=new Float64Array(5),UL=new Float64Array(5),VL=new Float64Array(5),TH=new Float64Array(5),TE=new Float64Array(5),ZL=new Float64Array(5);
+let CAPEV=0,CINV=0;
+// Level numbers here run bottom to top (0=850 ... 4=250 hPa); the model index k runs top to bottom.
+function levels(p,c,e,w,n,s,dy){
+ const d0=KTK[0]*(p[c]-p[N+c]),d1=KTK[1]*(p[N+c]-p[2*N+c]),d2=KTK[2]*(p[2*N+c]-p[3*N+c]),d3=KTK[3]*(p[3*N+c]-p[4*N+c]);
+ TKA[0]=TR[0]+d0;TKA[1]=TR[1]+(d0+d1)/2;TKA[2]=TR[2]+(d1+d2)/2;TKA[3]=TR[3]+(d2+d3)/2;TKA[4]=TR[4]+d3;
+ for(let L=0;L<NLEV;L++){const k=NLEV-1-L,q=k*N;UL[L]=-(p[q+n]-p[q+s])/dy;VL[L]=(p[q+e]-p[q+w])/(2*D);TH[L]=(TKA[k]+273.15)*PIK[k];ZL[L]=ZREF[k]+F0/G*p[q+c]}}
+const GR=9.81,CPA=1004,LV=2.5e6,DT2=10,HEFF=.6,NAUX=6,MASSL=[5000,20000,20000,15000].map(d=>d/GR),FLS=[0,.15,.5,.35],FCV=[.05,.35,.4,.2];
+// CAPE and CINH from lifting a surface parcel (conserving equivalent potential temperature) through the profile set by levels().
+function capeCalc(t2,rhs){for(let L=0;L<NLEV;L++){const k=NLEV-1-L;TE[L]=TH[L]*Math.exp(LV*rsat(TKA[k],PL[k])/(CPA*(TKA[k]+273.15)))}
+ const tk=t2+273.15,tep=tk*Math.exp(LV*rhs*rsat(t2,1000)/(CPA*tk));let cape=0,cin=0;
+ for(let L=0;L<4;L++){const b0=GR*(tep-TE[L])/TE[L],b1=GR*(tep-TE[L+1])/TE[L+1],bm=(b0+b1)/2,dz=ZL[L+1]-ZL[L];if(bm>0)cape+=bm*dz;else if(L<2)cin+=bm*dz}
+ CAPEV=Math.min(cape,6000);CINV=CAPEV<50?0:Math.max(cin,-400)}
+let CFG={sol:true,moi:true},LF,SSTC,OGX,OGY,FF,UWm,VWm,WA;
+const pws=t=>12*Math.exp(.067*t),cloudTot=(rh,a)=>cl01(.1+.75*cl01((rh-.35)/.55)+.12*Math.max(0,a)),t2m=(t8,ts)=>{const a=t8+DT2;return a+.35*(ts-a)};
+function initSurf(S){const p=S.p,z=S.z;for(let j=0;j<NY;j++){const jn=Math.min(j+1,NY-1),js=Math.max(j-1,0),dy=(jn-js)*D;for(let i=0;i<NX;i++){const c=j*NX+i;
+ levels(p,c,j*NX+XE[i],j*NX+XW[i],jn*NX+i,js*NX+i,dy);z[5*N+c]=LF[c]*(TKA[4]+DT2)+(1-LF[c])*SSTC[c];z[6*N+c]=.7*pws(TKA[4])}}}
+// ---------- diabatic physics, applied once per model hour (dt=0 only refreshes the diagnostic fields)
+// Daylight heating: solar angle from model time and longitude, a surface energy budget (land warms and cools quickly, ocean barely),
+// sensible heat into the lower troposphere. Moisture: column water carried by the 850-700 hPa wind, evaporation, large-scale rain
+// from lift, and convective rain when CAPE is available. Latent and sensible heating enter the dynamics as potential-vorticity forcing.
+function physics(S,dt){const p=S.p,z=S.z,x=S.x,t=S.time||0,doy=317+t/24,dec=-23.44*Math.PI/180*Math.cos(2*Math.PI*(doy+10)/365),sd=Math.sin(dec),cd=Math.cos(dec),ecc=1+.033*Math.cos(2*Math.PI*doy/365),ut=t%24,TS=5*N,WW=6*N,cs=CFG.sol,cm=CFG.moi,live=dt>0,pl=Math.PI/180;
+ for(let j=0;j<NY;j++){const jn=Math.min(j+1,NY-1),js=Math.max(j-1,0),dy=(jn-js)*D;for(let i=0;i<NX;i++){const c=j*NX+i,e=j*NX+XE[i],w=j*NX+XW[i],n=jn*NX+i,s=js*NX+i;
+  UWm[c]=-(p[3*N+n]-p[3*N+s]+p[4*N+n]-p[4*N+s])/(2*dy);VWm[c]=(p[3*N+e]-p[3*N+w]+p[4*N+e]-p[4*N+w])/(4*D)}}
+ for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const c=j*NX+i;if(!live||j==0||j==NY-1){WA[c]=z[WW+c];continue}
+  let xi=i-UWm[c]*dt/D,yj=j-VWm[c]*dt/D;yj=yj<1?1:yj>NY-2?NY-2:yj;xi=((xi%NX)+NX)%NX;
+  const i0=Math.floor(xi),j0=Math.floor(yj),fx=xi-i0,fy=yj-j0,i1=(i0+1)%NX,a0=WW+j0*NX,a1=a0+NX;
+  WA[c]=(z[a0+i0]*(1-fx)+z[a0+i1]*fx)*(1-fy)+(z[a1+i0]*(1-fx)+z[a1+i1]*fx)*fy}
+ if(live)FF.fill(0);
+ for(let j=0;j<NY;j++){const jn=Math.min(j+1,NY-1),js=Math.max(j-1,0),dy=(jn-js)*D,lat=LAT(j),sphi=Math.sin(lat*pl),cphi=Math.cos(lat*pl);
+  for(let i=0;i<NX;i++){const c=j*NX+i,e=j*NX+XE[i],w=j*NX+XW[i],n=jn*NX+i,s=js*NX+i;
+   levels(p,c,e,w,n,s,dy);
+   const t8=TKA[4],u8=UL[0],v8=VL[0],v10=.6*Math.hypot(u8,v8),
+    tx=KTK[3]*((p[3*N+e]-p[4*N+e])-(p[3*N+w]-p[4*N+w]))/(2*D),ty=KTK[3]*((p[3*N+n]-p[4*N+n])-(p[3*N+s]-p[4*N+s]))/dy,
+    a=-S.q[c]*3e9-3e4*(u8*tx+v8*ty)+40*(u8*OGX[c]+v8*OGY[c]),
+    W0=WA[c],PWs=pws(t8),rh=Math.min(1.2,W0/PWs),cld=cloudTot(rh,a),lf=LF[c],tsC=z[TS+c];
+   const hh=(ut+i*360/NX/15-12)*Math.PI/12,cz=sphi*sd+cphi*cd*Math.cos(hh),swin=cs?1361*ecc*Math.max(0,cz):0,
+    sdn=swin*.78*(1-.62*cld),alb=lf*(.22+.4*cl01((1.5-tsC)/4))+(1-lf)*.07,swn=(1-alb)*sdn;
+   const t2a=t8+DT2,hs=9*(.6+v10/10),tsky=t2a-18+12*cld,ke=.008*(1-lf)+.0025*lf;
+   const E=cm?ke*(1+v10/8)*Math.max(0,pws(tsC-8)-W0):0,LE=LV*E/3600,H=hs*(tsC-t2a),Cs=lf*3e5+(1-lf)*2e7,rel=23*(1-lf);
+   if(live)z[TS+c]=tsC+dt*(swn-5.3*(tsC-tsky)-H-LE+rel*(SSTC[c]-tsC))/(Cs+dt*(5.3+hs+rel));
+   let pls=0,pcv=0;
+   if(cm){pls=Math.max(0,W0-.98*PWs)+.012*Math.max(0,a)*W0*cl01((rh-.5)/.4);
+    const T2=t2m(t8,tsC);if(T2>3&&rh>.45){capeCalc(T2,Math.min(.95,.4+.6*rh));if(CAPEV>100)pcv=.0016*CAPEV*cl01((rh-.4)/.4)*cl01(1+CINV/150)}
+    pls=Math.min(pls,.5*W0);pcv=Math.min(pcv,.35*W0)}
+   if(live){let Wn=cm?W0+E-pls-pcv:W0+(.7*PWs-W0)*.1;z[WW+c]=Wn<0?0:Wn;
+    if(j>0&&j<NY-1){const swabs=cs?.15*swin*(1-.3*cld):0;
+     for(let l=0;l<4;l++){let Hl=swabs*GR/(CPA*60000);if(l==3)Hl+=H*GR/(CPA*15000);if(cm)Hl+=LV*(pls*FLS[l]+pcv*FCV[l])/(3600*CPA*MASSL[l]);
+      Hl=Hl>3e-4?3e-4:Hl<-3e-4?-3e-4:Hl;const h=Hl/KTK[l]*HEFF;FF[l*N+c]-=CC[l][l+1]*h;FF[(l+1)*N+c]+=CC[l+1][l]*h}}}
+   x[2*N+c]=pls;x[3*N+c]=pcv;x[4*N+c]=sdn;x[5*N+c]=cld}}
+ for(let c=0;c<N;c++){x[c]=z[TS+c];x[N+c]=z[WW+c]}}
+function seed(pr){const S=mk(),P=S.p,W=[[[4,1.6e7,0],[5,1.2e7,1],[6,.9e7,2.5]],[[4,.6e7,.5],[6,.5e7,2]],[[3,3e7,0],[5,.5e7,2]]][pr],AM=[1.3,1.2,1,.8,.6],PH=[.5,.3,0,-.2,-.4],BK=[1.2,1.1,1,.85,.7];
+ for(let k=0;k<NLEV;k++)for(let j=0;j<NY;j++){const e=Math.exp(-(((LAT(j)-50)/12)**2));for(let i=0;i<NX;i++){let v=PJ[k][j];if(j>0&&j<NY-1)for(const[m,a,f]of W)v+=AM[k]*a*e*Math.cos(m*i*2*Math.PI/NX+f+PH[k]);P[k*N+j*NX+i]=v}}
+ if(pr==1)for(let k=0;k<NLEV;k++){const a=blob(58,340,1300,BK[k]*3.5e7),b=blob(38,345,1200,-BK[k]*2.5e7);for(let c=0;c<N;c++)P[k*N+c]+=a[c]+b[c]}
+ qfromp(P,S.z);diag(S);initSurf(S);physics(S,0);return S}
+</script>
+<script id="wglue" type="text/plain">
+// Worker glue: one model instance per thread. handle() takes a message and returns [reply, transferList].
+let S=null;
+function out(w){const z=S.z,x=S.x;for(let c=0;c<N;c++){x[c]=z[5*N+c];x[N+c]=z[6*N+c]}
+ const r={p:S.p.slice(),q:S.q.slice(),x:x.slice()},t=[r.p.buffer,r.q.buffer,r.x.buffer];if(w&&w.z){r.z=S.z.slice();t.push(r.z.buffer)}return[r,t]}
+function handle(m){switch(m.t){
+ case"ping":return[{},[]];
+ case"setup":setupGrid(m.res);if(m.land){LF.set(m.land);for(let c=0;c<N;c++){const lf=LF[c];let h=ELEV0[c];if(lf<.25)h*=.08;else if(lf<.6)h*=.35+.65*lf;ELEV[c]=h;TOP[c]=F0/8000*h}
+  for(let j=1;j<NY-1;j++)for(let i=0;i<NX;i++){const c=j*NX+i;OGX[c]=(ELEV[j*NX+XE[i]]-ELEV[j*NX+XW[i]])/(2*D);OGY[c]=(ELEV[c+NX]-ELEV[c-NX])/(2*D)}}S=null;return[{},[]];
+ case"seed":S=seed(m.pr);S.time=m.time||0;return out();
+ case"setz":if(!S)S=mk();S.z.set(m.z);S.time=m.time||0;diag(S);if(m.z.length<7*N)initSurf(S);physics(S,0);return out();
+ case"getz":{const z=S.z.slice();return[{z},[z.buffer]]}
+ case"step":{if(m.cfg)CFG=m.cfg;for(let i=0;i<m.n;i++)step(S);if(!Number.isFinite(S.z[N]+S.z[3*N+(N>>1)]+S.p[2*N+(N>>1)]+S.z[5*N+(N>>1)]+S.z[6*N+(N>>1)]))return[{bad:1},[]];return out()}
+ case"edit":{const o=new Float64Array(N);for(const b of m.blobs){const a=blob(b[0],b[1],b[2],b[3]);for(let c=0;c<N;c++)o[c]+=a[c]}
+  const l=new Float64Array(N);lapl(o,l);for(let k=0;k<NLEV;k++){let cw=0;for(let q=0;q<NLEV;q++)cw+=CC[k][q]*m.W[q];for(let c=0;c<N;c++){S.p[k*N+c]+=m.W[k]*o[c];S.z[k*N+c]+=m.W[k]*l[c]+cw*o[c]}}
+  diag(S);physics(S,0);return out()}
+}}
+</script>
+<script>
+{const sc=document.createElement("script");sc.textContent=document.getElementById("model").textContent;document.head.appendChild(sc)}
+
+const VW={hemi:{p:20},arc:{p:45},eur:{a:-25,b:45,c:30,d:72},bri:{a:-14,b:12,c:48,d:62},med:{a:-10,b:42,c:28,d:48},sca:{a:0,b:50,c:54,d:80},eu:{a:-70,b:50,c:25,d:80},
+ na:{a:-140,b:-50,c:22,d:75},usa:{a:-127,b:-65,c:22,d:52},usw:{a:-135,b:-100,c:30,d:62},use:{a:-105,b:-55,c:25,d:55},ala:{a:-170,b:-115,c:45,d:75},nat:{a:-80,b:-5,c:40,d:80},
+ as:{a:80,b:170,c:20,d:72},jpn:{a:100,b:150,c:22,d:52},sib:{a:60,b:150,c:45,d:78},cas:{a:25,b:85,c:22,d:50},npac:{a:140,b:240,c:25,d:65}};
+const PT=[[88,38,150],[40,80,200],[110,200,240],[245,245,205],[250,190,70],[215,50,40]],PP=[[22,28,40],[45,95,175],[90,185,230],[250,245,130],[235,90,50]],
+PW=[[240,244,250],[150,210,235],[70,170,120],[250,215,60],[225,95,45],[150,30,110]],PC=[[28,48,88],[100,125,160],[190,200,215],[252,252,254]],PS=[[22,28,40],[110,125,190],[190,208,242],[255,255,255]],
+PSUN=[[20,24,40],[90,60,130],[200,100,80],[250,190,70],[255,250,210]],PCAPE=[[200,230,255],[100,180,255],[50,100,200],[255,200,50],[255,100,0],[200,0,0],[150,0,150]],
+PCINH=[[255,255,255],[200,200,200],[150,150,150],[100,100,100],[50,50,50]],
+PLGT=[[240,240,240],[200,200,255],[150,150,255],[100,100,200],[255,255,0],[255,200,0],[255,100,0],[200,50,0],[150,0,150]],
+PELEV=[[8,28,12],[20,90,35],[70,150,55],[170,175,70],[160,110,55],[210,200,180],[250,250,250]],
+PLAND=[[12,40,80],[25,95,150],[55,140,75],[170,175,120]],
+PSST=[[2,20,70],[10,70,160],[30,150,200],[180,220,160],[250,220,90],[230,100,35],[180,40,30]],
+RGB=[0,0,0];
+const applyPalette=(P,mode)=>{
+ if(mode=="default")return P;
+ if(mode=="grayscale")return P.map(c=>[c[0]*0.299+c[1]*0.587+c[2]*0.114,c[0]*0.299+c[1]*0.587+c[2]*0.114,c[0]*0.299+c[1]*0.587+c[2]*0.114]);
+ if(mode=="inverted")return P.map(c=>[255-c[0],255-c[1],255-c[2]]);
+ if(mode=="colorblind")return P.map(c=>{const r=c[0],g=c[1],b=c[2];return[Math.round(0.567*r+0.433*g),Math.round(0.558*r+0.442*g),Math.round(0.242*g+0.758*b)]});
+ return P};
+const L=(k,n,P,lo,hi,df,u,vc)=>({k,n,P,lo,hi,df,u,vc});
+const LY={z4:L("z4","250 hPa height",PT,10000,11200,250,"m"),z3:L("z3","300 hPa height",PT,8800,9800,200,"m"),z2:L("z2","500 hPa height",PT,4850,5950,200,"m"),z1:L("z1","700 hPa height",PT,2600,3300,150,"m"),z0:L("z0","850 hPa height",PT,1000,1700,150,"m"),mslp:L("mslp","Sea-level pressure (approx.)",PT,985,1040,15,"hPa"),
+ t2:L("t2","Temperature 2 m",PT,-35,35,10,"°C"),t0:L("t0","Temperature 850 hPa",PT,-30,25,10,"°C"),t1:L("t1","Temperature 700 hPa",PT,-20,15,8,"°C"),t5:L("t5","Temperature 500 hPa",PT,-50,-5,8,"°C"),t3:L("t3","Temperature 300 hPa",PT,-60,-30,8,"°C"),t4:L("t4","Temperature 250 hPa",PT,-70,-40,6,"°C"),
+ w10:L("s10","Wind 10 m",PW,0,25,10,"m/s",["u10","v10"]),w0:L("s0","Wind 850 hPa",PW,0,40,15,"m/s",["u0","v0"]),w1:L("s1","Wind 700 hPa",PW,0,50,15,"m/s",["u1","v1"]),w2:L("s2","Wind 500 hPa",PW,0,60,20,"m/s",["u2","v2"]),w3:L("s3","Wind 300 hPa",PW,0,70,25,"m/s",["u3","v3"]),w4:L("s4","Wind 250 hPa",PW,0,90,30,"m/s",["u4","v4"]),
+ rain:L("rain","Rain",PP,0,12,6,"mm/6 h"),snow:L("snow","Snow",PS,0,10,5,"mm/6 h water"),
+ ts:L("ts","Surface temperature",PT,-40,45,10,"°C"),pw:L("pw","Precipitable water",PP,0,50,15,"mm"),pcv:L("pcv","Convective rain",PP,0,12,6,"mm/6 h"),sw:L("sw","Solar radiation at the surface",PSUN,0,900,300,"W/m²"),
+ cl:L("cl","Cloud cover, total",PC,0,100,50,"%"),cll:L("cll","Low cloud",PC,0,100,50,"%"),clm:L("clm","Mid cloud",PC,0,100,50,"%"),clh:L("clh","High cloud",PC,0,100,50,"%"),
+ cape:L("cape","CAPE (Convective Available Potential Energy)",PCAPE,0,3000,1000,"J/kg"),cinh:L("cinh","CINH (Convective Inhibition)",PCINH,-200,0,50,"J/kg"),lgt:L("lgt","Lightning probability",PLGT,0,100,25,"%"),elev:L("elev","Terrain elevation",PELEV,0,5000,800,"m"),land:L("land","Land fraction",PLAND,0,1,.5,""),sst:L("sst","Sea-surface temperature",PSST,-2,30,8,"°C"),tsfc:L("tsfc","Surface climate / skin temperature",PT,-25,40,10,"°C")};
+const CZ={z0:40,z1:50,z2:60,z3:100,z4:120};let gla=0,glo=0,run,base,hist=[],idx=0,steps=0,seeds=[0],playing=false,tool=null,dirty=1,RV=VW.hemi,same=true,rate=0;
+function pal(v,lo,hi,P){let t=(v-lo)/(hi-lo);t=t<0?0:t>.9999?.9999:t;t*=P.length-1;const i=t|0,f=t-i,a=P[i],b=P[i+1];for(let k=0;k<3;k++)RGB[k]=a[k]+(b[k]-a[k])*f}
+function px2ll(x,y,W,H){const v=RV;
+ if(v.a!==undefined){gla=v.d-(y+.5)/H*(v.d-v.c);glo=v.a+(x+.5)/W*(v.b-v.a);return 1}
+ const dx=(x+.5)/W*2-1,dy=1-(y+.5)/H*2,r=Math.hypot(dx,dy);gla=90-r*(90-v.p);glo=Math.atan2(dx,-dy)*180/Math.PI;return r<=1}
+function samp(a,fi,fj){let i0=Math.floor(fi),j0=Math.floor(fj);const u=fi-i0,v=fj-j0,i1=(i0+1)%NX;i0%=NX;const r0=j0*NX,r1=r0+NX;
+ return(a[r0+i0]*(1-u)+a[r0+i1]*u)*(1-v)+(a[r1+i0]*(1-u)+a[r1+i1]*u)*v}
+function size(){const v=RV=VW[$("reg").value];for(const id of["c0","c1"]){const c=$(id);c.width=420;c.height=v.a!==undefined?Math.round(Math.min(520,Math.max(220,420*(v.d-v.c)/(v.b-v.a)/Math.cos((v.c+v.d)/2*Math.PI/180)))):420}}
+const TK=["t4","t3","t5","t1","t0"];
+const KS=["mslp","t2","u10","v10","s10","rain","snow","cl","cll","clm","clh","cape","cinh","lgt","ts","pw","pcv","sw","t0","t1","t3","t4","t5","elev","land","sst","tsfc"];for(let L=0;L<5;L++)KS.push("z"+L,"u"+L,"v"+L,"s"+L);
+const DVP={};
+// derive() fills pooled arrays (one set per key) so each frame reuses memory instead of allocating dozens of grid-sized arrays.
+// Temperatures come from layer thickness, winds and heights from the simulated levels; surface temperature, moisture, rain and cloud
+// come from the physics fields (x) that the simulation threads send back with every update.
+function derive(S,key){let o=DVP[key];if(!o||o.n!==N){o={n:N};for(const k of KS)o[k]=new Float64Array(N);DVP[key]=o}const p=S.p,x=S.x;
+ for(let j=0;j<NY;j++){const jn=Math.min(j+1,NY-1),js=Math.max(j-1,0),dy=(jn-js)*D,r=j*NX;
+  for(let i=0;i<NX;i++){const c=r+i,e=r+XE[i],w=r+XW[i],n=jn*NX+i,s=js*NX+i;
+   levels(p,c,e,w,n,s,dy);
+   for(let L=0;L<NLEV;L++){const k=NLEV-1-L;o["z"+L][c]=ZL[L];o["u"+L][c]=UL[L];o["v"+L][c]=VL[L];o["s"+L][c]=Math.hypot(UL[L],VL[L]);o[TK[k]][c]=TKA[k]}
+   const t8=TKA[4],u8=UL[0],v8=VL[0],sh=Math.hypot(UL[4],VL[4]);
+   const tx=KTK[3]*((p[3*N+e]-p[4*N+e])-(p[3*N+w]-p[4*N+w]))/(2*D),ty=KTK[3]*((p[3*N+n]-p[4*N+n])-(p[3*N+s]-p[4*N+s]))/dy;
+   const tsC=x[c],W0=x[N+c],pls=x[2*N+c],pcv=x[3*N+c],cld=x[5*N+c],rh=Math.min(1.2,W0/pws(t8)),h=cl01(rh),t2=t2m(t8,tsC),fs=cl01((2-t2)/3);
+   const ca=cl01((u8*tx+v8*ty)*2e4),cll=cl01(.15+.5*cld+.5*ca*h),clm=cl01(cld*(.6+.4*h)),clh=cl01(.55*cld+.4*cl01((sh-30)/50)*(.4+.6*h));
+   const u10=.6*(u8*.94-v8*.34),v10=.6*(u8*.34+v8*.94);
+   o.t2[c]=t2;o.u10[c]=u10;o.v10[c]=v10;o.s10[c]=Math.hypot(u10,v10);o.mslp[c]=1013+.11*(ZL[0]-ZR[j]);
+   o.rain[c]=(pls+pcv)*6*(1-fs);o.snow[c]=(pls+pcv)*6*fs;o.pcv[c]=pcv*6;o.ts[c]=tsC;o.pw[c]=W0;o.sw[c]=x[4*N+c];
+   o.cll[c]=cll*100;o.clm[c]=clm*100;o.clh[c]=clh*100;o.cl[c]=(1-(1-cll)*(1-clm)*(1-clh))*100;
+   if(t2>3&&rh>.45)capeCalc(t2,Math.min(.95,.4+.6*rh));else{CAPEV=0;CINV=0}
+   o.cape[c]=CAPEV;o.cinh[c]=CINV;o.lgt[c]=CAPEV>300?cl01((CAPEV-300)/2500)*cl01(cld*1.2)*100:0}}
+  const env=buildEnv(curRes<0?RES:curRes);o.elev.set(env.elev);o.land.set(env.land);o.sst.set(env.sst);
+  for(let c=0;c<N;c++)o.tsfc[c]=.55*o.ts[c]+.45*env.tsfc[c];
+  return o}
+function arrows(x,V,vc,W,H,v){x.strokeStyle="rgba(0,0,0,.8)";x.lineWidth=1.2;const st=30;
+ for(let py=st/2;py<H;py+=st)for(let px=st/2;px<W;px+=st){if(!px2ll(px,py,W,H))continue;
+  const fi=((glo%360+360)%360)/360*NX,fj=Math.min(Math.max((gla-20)*111200/D,0),NY-1.001),u=samp(V[vc[0]],fi,fj),w=samp(V[vc[1]],fi,fj),s=Math.hypot(u,w);if(s<2)continue;
+  let dx=u,dy=-w;if(v.p){const t=glo*Math.PI/180;dx=u*Math.cos(t)-w*Math.sin(t);dy=-u*Math.sin(t)-w*Math.cos(t)}
+  const m=Math.hypot(dx,dy),ux=dx/m,uy=dy/m,l=Math.min(st*.8,6+s*.5),x1=px+ux*l/2,y1=py+uy*l/2;
+  x.beginPath();x.moveTo(px-ux*l/2,py-uy*l/2);x.lineTo(x1,y1);x.lineTo(x1-ux*5+uy*3,y1-uy*5-ux*3);x.moveTo(x1,y1);x.lineTo(x1-ux*5-uy*3,y1-uy*5+ux*3);x.stroke()}}
+const COAST=["-168,66 -164,68 -162,70 -156,71.3 -150,70.5 -141,69.7 -134,69 -128,70 -121,69.5 -115,68 -108,68 -101,68 -96,68 -94,71.5 -91,70 -86,69.5 -82,68 -81,64 -86,64 -90,62 -94,59 -93,57 -88,56 -85,55 -82,53 -79,52 -79,55 -77,58 -78,62 -73,62 -70,59 -66,58 -64,60 -62,57 -59,55 -56,52 -58,50.5 -62,50 -66,49.5 -65,48 -62,46 -64,45 -67,44.5 -70,43 -70.5,41.8 -72,41 -74,40.3 -75.5,38 -76,35.5 -78,34 -80.5,32 -81,30 -80,27 -80.3,25.2 -81.5,25.5 -82.7,28 -83,29.8 -85,29.8 -88,30.3 -90,29.2 -93,29.7 -95,29 -97,27.5 -97.5,25 -97.5,22 -96,20", "-105.5,20 -106,23 -109,25.5 -112,29 -114.5,31.5", "-114.7,31.5 -113,29 -111.5,26 -110,23 -112,24.5 -114,27.5 -115.2,29.5 -117,32.5 -118,34 -120.5,34.5 -122.5,37.5 -124,40.3 -124,43 -124.2,46.3 -123,48.3 -125,49 -128,51 -130,54 -133,56 -136,58 -138,59 -142,60 -146,60.5 -150,59.5 -152,59 -154,57.5 -158,56.5 -162,55 -160,58 -158,59 -162,60 -166,61.5 -165,63 -161,64.5 -166,65.5 -168,66", "-62,66 -65,62.5 -72,63 -78,64 -74,68 -85,70 -88,73 -80,74 -72,72 -68,70 -62,66", "-90,77 -78,76 -72,79 -62,82 -85,83 -90,81 -90,77", "-118,70 -105,69 -101,70 -104,73 -115,73 -118,70", "-125,72 -117,72 -116,74 -125,74 -125,72", "-73,78 -67,80 -55,82 -35,83.5 -20,82 -18,78 -20,75 -22,70 -30,68 -40,65 -43,60 -49,61 -52,65 -54,68 -55,70 -58,75 -66,76 -73,78", "-24,65.5 -22,66.5 -16,66.5 -13.5,65 -15,64.2 -19,63.4 -22,63.8 -24,65.5", "-59,48 -56,51.5 -53,49 -53,47 -56,47 -59,48", "-85,22 -82,23 -78,22.5 -75,20.5 -77.5,20 -80,22 -85,22", "11,79 16,80.5 25,80 20,77 15,76.5 11,79", "52,71 56,75 63,77 68,77 60,75 56,71.5", "-5,50 1,51 1.7,52.7 0,54 -2,56 -2,57.6 -4,58.6 -6,57.5 -5.5,56 -5,54.8 -3,54.5 -3,53.5 -4.5,53 -4.3,52 -5.2,51.7 -3,51.4 -5,50", "-6,52 -6,54 -8,55.3 -10,54 -10,52 -8,51.5 -6,52", "-5.5,36 -9,37 -8.8,39.5 -9.5,43 -8,43.7 -2,43.5 -1.5,46 -4.5,48 -1.5,48.7 -1.5,49.7 1.5,50.8 3.5,51.5 5,53.3 8.5,53.8 8.3,55.5 8.2,57 10.5,57.7 10.5,55.5 11.5,54.2 14,54 17,54.8 19.5,54.5 21,56 21,57.5 24,57.5 24.5,59.4 28,59.5 30,60 24,60 22,60.3 21,61.5 21.5,63 25,65 22,65.8 21,64.8 18,63 17,61 17.5,60 19,59.5 18.5,58 16.5,56.5 14.5,56 13,55.5 12.5,56.5 11.5,58.5 10,59 8,58 6,58.5 5,60 5,62 8,63.5 11,64.5 13,67 15,68.5 19,70 24,71 28,71 31,70 34,69.5 41,67.5 40,66 36,66 34,66.5 33,66.5 37,64.5 40,65 44,66.2 44,68 48,67.5 53,68.8 60,69 67,69 66,71 69,73 73,73.5 80,73 87,75 94,76 100,77 105,78 112,74.5 120,73 128,72.5 135,71.5 142,72.5 150,71.5 160,70 170,69.5 180,68.8 -176,67.5 -172,66.3 -170,66", "180,65 178,64.5 173,62 170,60 163,60 162,57.5 160,54 156.5,51 156,55 158,58.5 163,62 160,61.5 155,59.5 150,59 143,59.2 138,56 137,54 141,53 140,49 138,46 135.5,43.5 132,43 130.5,42.5 129.5,40.5 128,38.5 129,36 126.8,34.7 126,36.5 126.5,37.7 125,39.5 121.5,39 121,40.5 118,39 119,37.2 122.5,37 120,36 121.5,32 122,30.5 121,28 119,25.5 116,23 114,22 110,21.2 108.5,21.5 106.5,20.5", "130,31.2 130.5,33.5 132.5,34 134.5,33.7 135.5,34.7 138,34.7 140.8,35.5 141,38 142,39.5 141.5,41.2 140,41 139.8,39 138.8,37.5 136.5,36.5 135.5,35.7 132,35.5 130.8,33.8 130,31.2", "140,42 140.5,43.3 141.5,45.4 144,44 145.5,43.2 143.5,42 141,42.2 140,42", "142,46 143.5,49 143.5,52 142.7,54.3 142,53 141.8,49 142,46", "120.2,23 121,25 121.8,24.5 120.8,22 120.2,23", "-5.5,36 -2,36.7 0,38.5 0,39.5 3,42 5,43.3 8,43.8 10,44 11,42.5 13,41 15.5,40 16,38 17,39 16.5,40.5 18.5,40 16.5,41.2 14,42.5 12.5,44 12.3,45.5 13.7,45.6 15.5,44 17,43 19,42 19.5,40.5 21,38.5 22,37 23,36.5 24,38 22.5,38 23,40 24,40.8 26,40.6 26.5,40 29,41 29,41.3", "26,40 26.5,38 28,36.8 31,36.5 34,36.5 36,36.6 36,35 35,33.3 34.8,31.8 33,31 31,31.3 28,31.2 25,31.8 22,32.8 20,32 18,30.5 15,32.3 12,32.8 10.5,34 10.5,36.5 11,37.2 9.8,37.3 8,36.9 5,36.8 2,36.6 -1,35.5 -2.5,35.2 -5.5,35.9 -6.5,34 -9.5,31 -10,29 -12,27.5 -14.5,26 -16.5,23.5 -17,21.5 -16.5,20", "28,41.2 28,43 28.7,44.5 30,45.3 31.5,46.6 33.5,46.2 33,44.7 34.5,44.5 36,45.2 38,47 37.5,45 39.5,44 41.5,42 41.5,41.3 38.5,41 36,41.7 33,42 31,41.2 28,41.2", "47,45 49,46.5 52.5,46.5 53,44 51,42.5 53.5,40.5 54,37.5 51,36.7 49,38.5 49,40.3 47.5,42.5 47,45", "34,29.5 32.6,29.9 33.5,28 35,27.7 36.5,25 38.5,22 39.5,20.5", "48,30 49.5,30 50.5,29.2 52,27.5 54.5,26.5 56.3,27 57.5,25.5 61.5,25 66.5,25.4 68.5,23.8 70,22.3 72.6,21 72.8,20", "48,30 48.5,29 50,27 51.5,25.5 51.5,24.2 54,24.2 56,26 56.5,25 56.5,24", "12.5,38 15.6,38.2 15,36.7 12.5,38", "8.5,41 9.5,41.2 9.5,39 8.5,39 8.5,41", "23.5,35.5 26,35.3 24,35 23.5,35.5", "32.5,35 34.5,35.6 34,34.8 32.5,35"].map(t=>t.split(" ").map(q=>q.split(",").map(Number)));
+// ---- land mask for the physics: coarse land polygons built from the coastlines, sampled 3x3 per cell
+const i22=COAST[22].findIndex(q=>q[0]==-5.5&&q[1]==35.9),NAm=[...COAST[1],...COAST[2],...COAST[0],[-96,15],[-105.5,15]],
+ EAr=[...COAST[15].map(([x,y])=>[x<-100?x+360:x,y]),[187,64.7],...COAST[16],[106,15],[-16.5,15],...COAST[22].slice(i22).reverse()],
+ SEAS=[[...COAST[21],...COAST[22].slice(0,i22+1)],COAST[23],COAST[24],[[48,30],[50.5,29.2],[52,27.5],[54.5,26.5],[56.3,27],[56.5,25.5],[56.5,24.2],[54,24.2],[51.5,24.2],[51.5,25.5],[50,27],[48.5,28.5]],
+  [[32.6,29.9],[34.2,27.7],[36.5,24.5],[38.5,21.5],[39.5,20],[37,20],[35,23.5],[33,27.5],[32.4,29.5]]],
+ ISL=[3,4,5,6,7,8,9,10,11,12,13,14,17,18,19,20,28,29,30,31].map(i=>COAST[i]);
+function pip(P,x,y){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>y)!=(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function isLand(lon,lat){lon=((lon+180)%360+360)%360-180;if(pip(NAm,lon,lat))return true;
+ if(pip(EAr,lon<-100?lon+360:lon,lat)){for(const P of SEAS)if(pip(P,lon,lat))return false;return true}
+ for(const P of ISL)if(pip(P,lon,lat))return true;return false}
+const LANDC={};
+function landMask(res){if(LANDC[res])return LANDC[res];const[nx,ny]=SIZES[res],d=250e3*112/nx,n=nx*ny,m=new Float32Array(n);
+ if(n<=12544){const dl=360/nx/3,da=d/111200/3;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let k=0;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)if(isLand(i*360/nx+a*dl,20+j*d/111200+b*da))k++;m[j*nx+i]=k/9}}
+ else{const c=landMask(2),[nx2,ny2]=SIZES[2],d2=250e3*112/nx2;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const fx=i*nx2/nx,fy=Math.min(j*d/d2,ny2-1.001),i0=Math.floor(fx),j0=Math.floor(fy),u=fx-i0,v=fy-j0,i1=(i0+1)%nx2;
+  m[j*nx+i]=(c[j0*nx2+i0]*(1-u)+c[j0*nx2+i1]*u)*(1-v)+(c[(j0+1)*nx2+i0]*(1-u)+c[(j0+1)*nx2+i1]*u)*v}}
+ return LANDC[res]=m}
+let ENVC={};
+function buildEnv(res){if(ENVC[res]&&ENVC[res].n===SIZES[res][0]*SIZES[res][1])return ENVC[res];
+ const[nx,ny]=SIZES[res],d=250e3*112/nx,n=nx*ny,land=landMask(res),elev=new Float32Array(n),sst=new Float32Array(n),tsfc=new Float32Array(n);
+ const M=[[40,-110,550,160,4200,15],[44,-114,420,140,3800,20],[48,-120,320,120,3200,10],[38,-119,220,90,4000,-15],[37,-106,300,120,3600,5],[35,-111,240,100,3400,25],[48,-122,200,80,2600,0],[63,-151,420,160,3000,30],[60,-140,320,140,2600,40],[36,-82,420,140,1800,35],[39,-79,340,110,1600,40],[44,-71,220,90,1800,20],[20,-100,280,140,3400,20],[25,-105,240,110,3800,15],[72,-40,700,320,3200,10],[66,-48,400,220,2600,-20],[46,8,220,90,4200,40],[47,11,180,70,4000,50],[29,84,420,180,7000,110],[35,78,400,180,5800,100],[28,87,360,160,7200,110],[33,95,380,180,5200,95],[42,78,300,140,4800,90],[36,138,160,70,3200,20],[62,10,280,110,2200,15],[27,88,260,120,6800,105],[34,88,1100,700,4800,100],[42,-105,900,600,1600,0]];
+ for(const[la0,lo0,rx,ry,h,ang] of M){const ca=Math.cos(ang*Math.PI/180),sa=Math.sin(ang*Math.PI/180),plateau=rx>800?.7:1;
+  for(let j=1;j<ny-1;j++){const la=20+j*d/111200,dy0=(la-la0)*111.2,cs=Math.cos(la*Math.PI/180);
+   for(let i=0;i<nx;i++){let dl=((i*360/nx-lo0)%360+360)%360;if(dl>180)dl-=360;const dx0=dl*111.2*cs,x=dx0*ca+dy0*sa,y=-dx0*sa+dy0*ca,r2=(x*x)/(rx*rx)+(y*y)/(ry*ry);if(r2<6){const c=j*nx+i,v=h*plateau*Math.exp(-r2);if(v>elev[c])elev[c]=v}}}}
+ const ld=(a,b)=>{let x=Math.abs((((a-b)%360)+360)%360);return x>180?360-x:x};
+ for(let j=0;j<ny;j++){const la=20+j*d/111200;for(let i=0;i<nx;i++){const c=j*nx+i,lo=i*360/nx,lf=land[c];
+  if(lf<.25)elev[c]*=.08;else if(lf<.6)elev[c]*=.35+.65*lf;
+  let s=24.5-.32*(la-20)-.004*(la-20)*(la-20);
+  s+=7.5*Math.exp(-(((la-37)/9)**2)-(ld(lo,-68)/14)**2)+5.5*Math.exp(-(((la-32)/10)**2)-(ld(lo,-72)/22)**2)+4*Math.exp(-(((la-26)/8)**2)-(ld(lo,-88)/12)**2);
+  s+=6.5*Math.exp(-(((la-35)/8)**2)-(ld(lo,148)/12)**2)+3.5*Math.exp(-(((la-40)/10)**2)-(ld(lo,155)/18)**2)+3*Math.exp(-(((la-55)/9)**2)-(ld(lo,-30)/18)**2);
+  s-=5*Math.exp(-(((la-33)/9)**2)-(ld(lo,-124)/9)**2)+4*Math.exp(-(((la-28)/9)**2)-(ld(lo,-17)/10)**2)+3.5*Math.exp(-(((la-42)/10)**2)-(ld(lo,148)/12)**2);
+  if(la>68)s=Math.min(s,.5-(la-68)*.7);sst[c]=Math.max(-1.8,Math.min(32,s));
+  tsfc[c]=lf>.45?(22-.58*(la-25)-Math.min(elev[c],5000)*.0062):sst[c]-.4;
+  if(lf>.45&&lo>40&&lo<140&&la>48)tsfc[c]-=(la-48)*.35}}
+ return ENVC[res]={n,elev,land,sst,tsfc}}
+function ll2xy(la,lo,W,H,v){if(v.a!==undefined)return[(((lo-v.a+180)%360+360)%360-180)/(v.b-v.a)*W,(v.d-la)/(v.d-v.c)*H];
+ const r=(90-la)/(90-v.p),t=lo*Math.PI/180;return[(1+r*Math.sin(t))/2*W,(1+r*Math.cos(t))/2*H]}
+function stroke(x,pts,W,H,v){x.beginPath();let p0=null;for(const[lo,la]of pts){const q=ll2xy(la,lo,W,H,v);if(p0&&(v.a===undefined||Math.abs(q[0]-p0[0])<W*180/(v.b-v.a)))x.lineTo(q[0],q[1]);else x.moveTo(q[0],q[1]);p0=q}x.stroke()}
+function land(x,W,H,v){x.save();if(v.p){x.beginPath();x.arc(W/2,H/2,W/2,0,7);x.clip()}
+ x.strokeStyle="rgba(0,0,0,.35)";x.lineWidth=1;x.setLineDash([2,4]);
+ for(let la=20;la<90;la+=10){const t=[];for(let lo=-180;lo<=180;lo+=3)t.push([lo,la]);stroke(x,t,W,H,v)}
+ for(let lo=-180;lo<180;lo+=20){const t=[];for(let la=20;la<=90;la+=3)t.push([lo,la]);stroke(x,t,W,H,v)}
+ x.setLineDash([]);x.strokeStyle="#0b0b0b";x.lineWidth=1.3;for(const c of COAST)stroke(x,c,W,H,v);x.restore()}
+const GC={};
+// Per-pixel sampling weights depend only on the region, canvas size and grid, so they are built once and reused every frame.
+function grid(cv,W,H){const key=$("reg").value+"|"+W+"x"+H+"|"+NX+"x"+NY,g=GC[cv.id];if(g&&g.key==key)return g;
+ const n=W*H,I0=new Int32Array(n),I1=new Int32Array(n),R0=new Int32Array(n),U=new Float32Array(n),V=new Float32Array(n),ok=new Uint8Array(n);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(!px2ll(x,y,W,H))continue;const k=y*W+x,fi=((glo%360+360)%360)/360*NX,fj=Math.min(Math.max((gla-20)*111200/D,0),NY-1.001),i0=Math.floor(fi);
+  ok[k]=1;I0[k]=i0%NX;I1[k]=(i0+1)%NX;R0[k]=Math.floor(fj)*NX;U[k]=fi-i0;V[k]=fj-Math.floor(fj)}
+ return GC[cv.id]={key,I0,I1,R0,U,V,ok}}
+function sg(a,g,k){const r=g.R0[k],i0=g.I0[k],i1=g.I1[k],u=g.U[k],v=g.V[k];return(a[r+i0]*(1-u)+a[r+i1]*u)*(1-v)+(a[r+NX+i0]*(1-u)+a[r+NX+i1]*u)*v}
+function draw(cv,S,B){const W=cv.width,H=cv.height,x=cv.getContext("2d"),im=x.createImageData(W,H),d=im.data,ly=LY[$("lay").value],v=RV,V=derive(S,cv.id),op=+$("op").value/100*255;cv.dv=V;
+ const P=B?PT:applyPalette(ly.P,$("pal").value),g=grid(cv,W,H),n=W*H,lo=B?-ly.df:ly.lo,hi=B?ly.df:ly.hi;
+ let F=V[ly.k];if(B){const Vb=derive(B,"d")[ly.k];F=F.map((a,c)=>a-Vb[c])}
+ const envL=["elev","land","sst","tsfc"].includes(ly.k),ck=ly.k=="mslp"?"mslp":CZ[ly.k]?ly.k:"z2",CF=V[ck],CI=ly.k=="mslp"?4:CZ[ck],zz=new Float32Array(n).fill(-1);
+ for(let k=0;k<n;k++){if(!g.ok[k])continue;zz[k]=envL?-1:sg(CF,g,k);pal(sg(F,g,k),lo,hi,P);let r=RGB[0],g1=RGB[1],b=RGB[2];
+  if(!B&&ly.k=="sst"){const lf=sg(V.land,g,k);if(lf>.55){const t=Math.min(1,(lf-.55)/.45);r=r*(1-t)+92*t;g1=g1*(1-t)+108*t;b=b*(1-t)+78*t}}
+  const q=k*4;d[q]=r;d[q+1]=g1;d[q+2]=b;d[q+3]=op}
+ if(!envL)for(let y=0;y<H-1;y++)for(let xx=0;xx<W-1;xx++){const k=y*W+xx,a=zz[k];if(a<0)continue;const b=zz[k+1],e=zz[k+W],f=Math.floor(a/CI);
+  if((b>=0&&Math.floor(b/CI)!==f)||(e>=0&&Math.floor(e/CI)!==f)){d[k*4]*=.3;d[k*4+1]*=.3;d[k*4+2]*=.3}}
+ x.putImageData(im,0,0);land(x,W,H,v);if(ly.vc)arrows(x,V,ly.vc,W,H,v);if(!envL)marks(x,S,W,H)}
+function extrema(S){const o=[],p=S.p2,st=Math.max(1,Math.round(NX/112)),nx=NX/st|0,ny=Math.floor((NY-1)/st);
+ for(let jc=3;jc<ny-2;jc++)for(let ic=0;ic<nx;ic++){const j=jc*st,i=ic*st,a=p[j*NX+i]-PJ[2][j];if(Math.abs(a)<6e6)continue;let ok=1;
+  for(let dj=-3;dj<=3&&ok;dj++)for(let di=-3;di<=3;di++){const jj=(jc+dj)*st,b=p[jj*NX+((ic+di+nx)%nx)*st]-PJ[2][jj];if(a>0?b>a:b<a){ok=0;break}}
+  if(ok)o.push([j,i,a])}return o}
+function marks(x,S,W,H){const v=VW[$("reg").value];x.font="bold 16px system-ui";x.textAlign="center";x.textBaseline="middle";x.lineWidth=3;
+ for(const[j,i,a]of extrema(S)){const la=LAT(j),lo=i*360/NX;if(v.a!==undefined?(la<v.c||la>v.d):(90-la)/(90-v.p)>1)continue;
+  const[px,py]=ll2xy(la,lo,W,H,v);if(px<0||px>W||py<0||py>H)continue;
+  const ch=a>0?"H":"L";x.strokeStyle=a>0?"#c62828":"#1565c0";x.strokeText(ch,px,py);x.fillStyle="#fff";x.fillText(ch,px,py)}}
+let pk=null,RES=1,curRes=-1,last=0,acc=0,ld=0,rt=0,rc=0,pumping=false,LOCAL=false,W0=null,W1=null;
+run={};base={};
+// ---- threads: the model runs in two Web Workers (Your run and Original) that compute at the same time.
+// If workers are not available, both models run on the main thread instead.
+const SRC=document.getElementById("model").textContent+"\n"+document.getElementById("wglue").textContent;
+function realWorker(){const bl=new Blob([SRC+"\nonmessage=e=>{const[r,t]=handle(e.data);r.id=e.data.id;postMessage(r,t)}"],{type:"text/javascript"}),w=new Worker(URL.createObjectURL(bl)),pend={};let id=0;
+ w.onmessage=e=>{const f=pend[e.data.id];delete pend[e.data.id];if(f)f(e.data)};
+ return{call(m){return new Promise((res,rej)=>{m.id=++id;pend[id]=res;w.onerror=ev=>rej(new Error(ev.message||"worker error"));w.postMessage(m)})},stop(){w.terminate()}}}
+function localWorker(){const h=new Function(SRC+";return handle;")();return{call(m){return new Promise(res=>setTimeout(()=>{res(h(m)[0])},0))},stop(){}}}
+async function mkW(){let w=null;if(typeof navigator!="undefined"&&navigator.hardwareConcurrency<2)LOCAL=true;if(!LOCAL){try{w=realWorker();await Promise.race([w.call({t:"ping"}),new Promise((_,r)=>setTimeout(()=>r(new Error("timeout")),3000))])}catch(e){console.warn("Workers unavailable, using one thread:",e);LOCAL=true;w=null}}return w||localWorker()}
+let chain=Promise.resolve();
+const exec=fn=>chain=chain.then(fn).catch(e=>{console.error(e);$("hv").textContent="Error: "+e.message});
+function setM(M,r){M.p=r.p;M.q=r.q;M.x=r.x;M.p2=r.p.subarray(2*N,3*N)}
+const getz=w=>w.call({t:"getz"}).then(r=>r.z);
+async function setup(res){setupGrid(res,true);if(res!==curRes||!W0){if(W1){W1.stop();W1=null}if(!W0)W0=await mkW();await W0.call({t:"setup",res,land:landMask(res)});curRes=res}}
+async function ensureBase(){if(!W1){W1=await mkW();await W1.call({t:"setup",res:curRes,land:landMask(curRes)})}}
+async function snap(){const[a,b]=await Promise.all([getz(W0),same?null:getz(W1)]);return{n:steps,r:Float32Array.from(a),b:b&&Float32Array.from(b)}}
+function sync(){$("sl").max=hist.length-1;$("sl").value=idx}
+async function commit(){const s=await snap();if(hist.length&&hist[hist.length-1].n===steps)hist[hist.length-1]=s;else hist.push(s);idx=hist.length-1;sync()}
+function cut(){if(idx<hist.length-1){hist.length=idx+1;seeds=seeds.filter(s=>s<=steps)}}
+async function load(s){steps=s.n;
+ if(s.b){await ensureBase();same=false;const[a,b]=await Promise.all([W0.call({t:"setz",z:s.r,time:s.n}),W1.call({t:"setz",z:s.b,time:s.n})]);setM(run,a);setM(base,b)}
+ else{same=true;setM(run,await W0.call({t:"setz",z:s.r,time:s.n}))}}
+async function init(pr){playing=false;$("pl").textContent="▶ Play";await setup(+$("res").value);RES=curRes;setM(run,await W0.call({t:"seed",pr}));seeds=[0];steps=0;same=true;hist=[await snap()];idx=0;sync();dirty=1}
+async function unstable(){playing=false;$("pl").textContent="▶ Play";idx=hist.length-1;await load(hist[idx]);dirty=1;$("hv").textContent="The simulation became numerically unstable, so it was paused and restored to the last stable snapshot."}
+async function edit(blobs,Wt){cut();if(same){await ensureBase();const z=await getz(W0);setM(base,await W1.call({t:"setz",z,time:steps}));same=false}
+ setM(run,await W0.call({t:"edit",blobs,W:Wt}));await commit();dirty=1}
+async function batch(){if(!playing||acc<1)return;cut();const n=Math.max(1,Math.min(Math.floor(acc),6-steps%6)),cfg={sol:$("sol").checked!==false,moi:$("moi").checked!==false};
+ const r=await Promise.all(same?[W0.call({t:"step",n,cfg})]:[W0.call({t:"step",n,cfg}),W1.call({t:"step",n,cfg})]);
+ if(r.some(x=>x.bad)){await unstable();return}
+ setM(run,r[0]);if(!same)setM(base,r[1]);steps+=n;acc-=n;rc+=n;
+ if(steps%6==0){hist.push(await snap());if(hist.length>HMAX)hist.shift();idx=hist.length-1;sync()}dirty=1}
+function pump(){if(pumping||!playing||acc<1)return;pumping=true;exec(batch).then(()=>{pumping=false;pump()})}
+function apply(la,lo){const s=+$("str").value,warm=tool=="warm"||tool=="cool",sg=(tool=="warm"||tool=="high")?1:-1;
+ exec(()=>edit([[la,lo,warm?800:1000,sg*(warm?s*1.6*KA:s*3e6)]],warm?[1,1,1,.6,.2]:[1,1,1,.9,.8]))}
+function move(la,lo){const hv=$("hv");
+ if(!pk){let b=null,bd=2000;for(const[j,i,a]of extrema(run)){const dx=(((lo-i*360/NX)%360+540)%360-180)*111.2*Math.cos(la*Math.PI/180),d=Math.hypot(dx,(la-LAT(j))*111.2);if(d<bd){bd=d;b=[LAT(j),i*360/NX,a]}}
+  hv.textContent=b?"Picked a "+(b[2]>0?"high":"low")+". Click where it should move.":"No high or low within 2000 km of that click.";pk=b;return}
+ const q=pk;pk=null;exec(()=>edit([[q[0],q[1],1200,-q[2]],[la,lo,1200,q[2]]],[1,1,1,1,1]));hv.textContent="Moved."}
+function cbar(){const ly=LY[$("lay").value],df=+$("vw").value==3,P=df?PT:applyPalette(ly.P,$("pal").value),lo=df?-ly.df:ly.lo,hi=df?ly.df:ly.hi;
+ $("cb").innerHTML='<div style="height:12px;border-radius:3px;background:linear-gradient(90deg,'+P.map(c=>"rgb("+c+")").join(",")+')"></div><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mu)">'+[0,.25,.5,.75,1].map(t=>"<span>"+(lo+(hi-lo)*t).toFixed(hi-lo<5?1:0)+"</span>").join("")+"<span>"+ly.u+"</span></div>"}
+const fmt=n=>new Date(Date.UTC(2026,10,13,n)).toISOString().slice(0,13).replace("T"," ")+" UTC";
+function render(){if(!run.p)return;RV=VW[$("reg").value];const m=+$("vw").value,B=same?run:base;$("mo").style.display=m==1||m==3?"none":"";$("mu").style.display=m==0?"none":"";
+ if(m==0||m==2)draw($("c0"),B);if(m>0)draw($("c1"),run,m==3?B:undefined);$("lb").textContent=m==3?"Your run minus Original":"Your run";cbar();
+ {const ly=LY[$("lay").value],env=["elev","land","sst","tsfc"].includes(ly.k);$("ln").textContent=(m==3?"Difference map. ":"")+ly.n+(ly.u?" ("+ly.u+")":"")+". "+(env?"Terrain / climate field that forces the forecast.":ly.k=="mslp"?"Isobars every 4 hPa.":"Height contours: "+(CZ[ly.k]?ly.n:"500 hPa")+", every "+(CZ[ly.k]||60)+" m.")}
+ const k=seeds.filter(s=>s<=steps).length,since=steps-seeds[k-1];
+ $("tm").textContent=fmt(steps);$("info").textContent="Start "+k+" · +"+since+" h ("+(since/24).toFixed(1)+" d)"+(playing&&rate?" · "+rate.toFixed(1)+" h/s"+(LOCAL?" (one thread)":same?"":" (2 threads)"):"")}
+document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{tool=tool==b.dataset.tool?null:b.dataset.tool;pk=null;document.querySelectorAll("[data-tool]").forEach(x=>x.classList.toggle("on",x.dataset.tool==tool))});
+$("c1").onpointerdown=e=>{if(!tool||!run.p)return;const c=e.target,r=c.getBoundingClientRect();if(px2ll((e.clientX-r.left)/r.width*c.width,(e.clientY-r.top)/r.height*c.height,c.width,c.height))(tool=="move"?move:apply)(gla,glo)};
+$("pl").onclick=()=>{playing=!playing;$("pl").textContent=playing?"❚❚ Pause":"▶ Play"};
+$("sl").oninput=e=>{playing=false;$("pl").textContent="▶ Play";const v=+e.target.value;exec(async()=>{idx=v;await load(hist[idx]);dirty=1})};
+$("ns").onclick=()=>exec(async()=>{cut();if(!seeds.includes(steps))seeds.push(steps);same=true;await commit();dirty=1});
+$("rs").onclick=()=>exec(async()=>{cut();if(!same){setM(run,await W0.call({t:"setz",z:await getz(W1),time:steps}));same=true}await commit();dirty=1});
+const enc=z=>{const u=new Uint8Array(Float32Array.from(z).buffer);let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
+const dec=t=>{const b=atob(t),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new Float32Array(u.buffer)};
+$("sv").onclick=()=>exec(async()=>{const a=await getz(W0),b=same?null:await getz(W1),data={format:2,steps,seeds,NX,NY,NLEV,run:enc(a),base:b&&enc(b)};
+ const blob=new Blob([JSON.stringify(data)],{type:"application/json"}),el=document.createElement("a");el.href=URL.createObjectURL(blob);el.download=`weather-state-${new Date().toISOString().slice(0,19).replace(/:/g,"-")}.json`;el.click()});
+$("ld").onclick=()=>{const i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+ r.onload=ev=>{try{const d=JSON.parse(ev.target.result),ri=SIZES.findIndex(s=>s[0]===d.NX&&s[1]===d.NY);if(ri<0||d.NLEV!==NLEV){alert("This saved file uses a grid size this version does not offer.");return}
+  const zr=d.format==2?dec(d.run):Float32Array.from(d.run.z),zb=d.format==2?(d.base?dec(d.base):null):Float32Array.from(d.base.z);
+  exec(async()=>{playing=false;$("pl").textContent="▶ Play";$("res").value=ri;await setup(ri);RES=ri;let same2=!zb;if(zb){same2=true;for(let c=0;c<zr.length;c++)if(zr[c]!==zb[c]){same2=false;break}}
+   await load({n:d.steps,r:zr,b:same2?null:zb});seeds=d.seeds;hist=[await snap()];idx=0;sync();dirty=1})}catch(e){alert("Failed to load file: "+e.message)}};r.readAsText(f)};i.click()};
+$("fs").onclick=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(e=>console.log(e));else document.exitFullscreen()};
+$("pre").onchange=()=>exec(()=>init(+$("pre").value));
+$("reg").onchange=()=>{size();dirty=1};
+$("res").onchange=()=>exec(()=>init(+$("pre").value));
+$("lay").onchange=$("vw").onchange=$("op").oninput=$("pal").onchange=()=>{dirty=1};
+function loop(t){const e=Math.min(100,t-last);last=t;
+ if(playing){acc=Math.min(12,acc+$("sp").value*e/1000);pump()}
+ if(t-rt>1000){rate=rc*1000/(t-rt);rc=0;rt=t}
+ if(dirty&&t-ld>(playing?120:30)){dirty=0;ld=t;render()}
+ requestAnimationFrame(loop)}
+for(const id of["c0","c1"])$(id).onpointermove=e=>{if(pk)return;const c=e.target,r=c.getBoundingClientRect();
+ if(!c.dv||!px2ll((e.clientX-r.left)/r.width*c.width,(e.clientY-r.top)/r.height*c.height,c.width,c.height))return;
+ const fi=((glo%360+360)%360)/360*NX,fj=Math.min(Math.max((gla-20)*111200/D,0),NY-1.001),lw=((glo+180)%360+360)%360-180,ly=LY[$("lay").value];
+ $("hv").textContent=gla.toFixed(1)+"°N "+Math.abs(lw).toFixed(1)+(lw<0?"°W":"°E")+" · "+ly.n+" "+samp(c.dv[ly.k],fi,fj).toFixed(ly.u=="%"||ly.u=="m"?0:1)+" "+ly.u+" · 500 hPa "+samp(c.dv.z2,fi,fj).toFixed(0)+" m"};
+setupGrid(1,true);size();exec(()=>init(0));requestAnimationFrame(loop);
+</script></body></html>

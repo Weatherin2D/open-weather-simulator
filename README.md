@@ -20,6 +20,7 @@ Then visit `http://127.0.0.1:8765`.
 - Severe-weather diagnostics: CAPE, CINH, lightning probability
 - Surface-based / 850 hPa parcel convection that can feed convective rain
 - Higher-resolution terrain, land/sea mask and SST climate that change drag, heating, orographic rain and near-surface temperature
+- Extended grids up to Extreme (~30 km), web-worker integration, CFL substepping, surface energy budget, moisture and convective rain
 
 ## Controls
 
