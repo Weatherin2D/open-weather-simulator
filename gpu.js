@@ -320,7 +320,6 @@ void main(){
   // winds at 850
   float u8=-(F(uP,4,i,jn)-F(uP,4,i,js))/dy;
   float v8=(F(uP,4,i+1,j)-F(uP,4,i-1,j))/(2.*uD);
-  float v10=.6*length(vec2(u8,v8));
 
   // moisture winds
   float uw=-(F(uP,3,i,jn)-F(uP,3,i,js)+F(uP,4,i,jn)-F(uP,4,i,js))/(2.*dy);
@@ -355,7 +354,10 @@ void main(){
   float ty=uKTK[3]*((F(uP,3,i,jn)-F(uP,4,i,jn))-(F(uP,3,i,js)-F(uP,4,i,js)))/dy;
   float qjac=texelFetch(uQ,p,0).r;
   float ogx=texelFetch(uOGX,p,0).r, ogy=texelFetch(uOGY,p,0).r;
-  float a=-qjac*1.2e9-4.5e4*(u8*tx+v8*ty)+55.*(u8*ogx+v8*ogy);
+  float woro=u8*ogx+v8*ogy, oroUp=max(0.,woro), oroDn=max(0.,-woro);
+  float aDyn=-qjac*1.2e9-4.5e4*(u8*tx+v8*ty);
+  float aOro=28.*tanh(oroUp/0.012);
+  float a=aDyn+aOro;
   float W0=Wlo+Wmid;
   float PWs=pws(t8), PWm=pws(t5);
   float rh=min(1.25, Wlo/max(PWs,1e-3));
@@ -368,47 +370,80 @@ void main(){
   float ice=(1.-lf)*cl01((-1.2-sstNow)/1.2);
   float T2=t2m(t8,tsC);
   float thParc=(T2+273.15)*pow(1000./1013.25,.286);
-  float TH1=(tka1+273.15)*uPIK[1];
+  float TH0=(tka4+273.15)*uPIK[4];
+  float TH1=(tka3+273.15)*uPIK[3];
   float TH2=(tka2+273.15)*uPIK[2];
+  float TH3=(tka1+273.15)*uPIK[1];
+  float TH4=(tka0+273.15)*uPIK[0];
+  // CAPE/CIN from surface parcel (matches CPU capeCalc, levels bottom→top)
+  float GR=9.81, CPA=1004., LV=2.5e6, HEFF=.6;
+  float te0=TH0*exp(LV*rsat(tka4,uPL[4])/(CPA*(tka4+273.15)));
+  float te1=TH1*exp(LV*rsat(tka3,uPL[3])/(CPA*(tka3+273.15)));
+  float te2=TH2*exp(LV*rsat(tka2,uPL[2])/(CPA*(tka2+273.15)));
+  float te3=TH3*exp(LV*rsat(tka1,uPL[1])/(CPA*(tka1+273.15)));
+  float te4=TH4*exp(LV*rsat(tka0,uPL[0])/(CPA*(tka0+273.15)));
+  float rhs=min(.95,.35+.55*rh);
+  float tk=T2+273.15;
+  float tep=tk*exp(LV*rhs*rsat(T2,1000.)/(CPA*tk));
+  float z0=uZREF[4]+uF0ABS/uG*p4, z1=uZREF[3]+uF0ABS/uG*p3, z2=uZREF[2]+uF0ABS/uG*p2, z3=uZREF[1]+uF0ABS/uG*p1, z4=uZREF[0]+uF0ABS/uG*p0;
+  float cape=0., cin=0.;
+  float bA,bB,bm,dz;
+  bA=GR*(tep-te0)/te0; bB=GR*(tep-te1)/te1; bm=.5*(bA+bB); dz=z1-z0; if(bm>0.) cape+=bm*dz; else cin+=bm*dz;
+  bA=bB; bB=GR*(tep-te2)/te2; bm=.5*(bA+bB); dz=z2-z1; if(bm>0.) cape+=bm*dz; else cin+=bm*dz;
+  bA=bB; bB=GR*(tep-te3)/te3; bm=.5*(bA+bB); dz=z3-z2; if(bm>0.) cape+=bm*dz;
+  bA=bB; bB=GR*(tep-te4)/te4; bm=.5*(bA+bB); dz=z4-z3; if(bm>0.) cape+=bm*dz;
+  cape=min(cape,6000.); cin=cape<50.?0.:max(cin,-400.);
   float b700=(thParc-TH1)/max(TH1,1.);
   float b500=(thParc-TH2)/max(TH2,1.);
   float instab=cl01(max(0.,b700)*10.+max(0.,b500)*14.+max(0.,T2-t8)/12.);
+  float stab=cl01((2.-(T2-t8))/6.), unstab=cl01((T2-t8)/5.);
+  float capeTrig=cl01((cape-80.)/700.)*cl01((180.+cin)/180.)*cl01((rh-.38)/.4);
   float hh=(ut+float(i)*360./float(NX())/15.-12.)*3.14159265/12.;
   float sphi=sin(lat*pl), cphi=cos(lat*pl);
   float cz=sphi*sd+cphi*cd*cos(hh);
   float swin=uSol==1?1361.*ecc*max(0.,cz):0.;
   float sdn=swin*.78*(1.-.62*cld);
+  float day=cl01(swin/350.);
   float albLand=.18+.12*cl01((.4-soil)/.4)+.45*cl01(snow/8.);
   float albOcean=.07+.5*ice;
   float alb=lf*albLand+(1.-lf)*albOcean;
   float swn=(1.-alb)*sdn;
+  // stability-dependent 10 m wind reduction
+  float red=.40+.30*(1.-stab)+.10*(1.-lf);
+  float v10=red*length(vec2(u8,v8));
   float t2a=t8+10.;
-  float hs=9.*(.6+v10/10.);
+  float hs=(8.+6.*unstab*day)*(.55+v10/9.);
   float tsky=t2a-18.+12.*cld+4.*cl01((W0-8.)/20.);
   float keSea=.008*(1.-ice), keLand=.0012+.0045*cl01(soil/.7);
   float ke=lf*keLand+(1.-lf)*keSea;
   float E=uMoi==1?ke*(1.+v10/8.)*max(0.,pws(tsC-8.)-Wlo):0.;
-  float LE=2.5e6*E/3600.;
+  float LE=LV*E/3600.;
   float H=hs*(tsC-t2a);
   float Cs=lf*(2.2e5+1.5e5*cl01(soil))+(1.-lf)*(ice>0.?4e6:2e7);
   float rel=(1.-lf)*(ice>0.?80.:23.);
   float tsNew=tsC;
   if(uLive==1) tsNew=tsC+uDt*(swn-5.3*(tsC-tsky)-H-LE+rel*(sstNow-tsC))/(Cs+uDt*(5.3+hs+rel));
 
-  float P=0., convFrac=0., Pl=0., Pm=0.;
+  float P=0., convFrac=0., Pl=0., Pm=0., Pconv=0., Poro=0.;
   if(uMoi==1){
     float satL=max(0.,Wlo-.98*PWs), satM=max(0.,Wmid-.98*PWm);
-    float liftL=max(0.,a)*Wlo*cl01((rh-.42)/.45);
-    float liftM=max(0.,a)*Wmid*cl01((rhm-.4)/.5);
-    Pl=satL+.01*liftL*(.45+.55*instab);
-    Pm=satM+.008*liftM*(.35+.65*instab)+.008*liftM*instab;
-    Pl=min(.5*Wlo,max(0.,Pl)); Pm=min(.5*Wmid,max(0.,Pm));
-    P=Pl+Pm; convFrac=P>1e-6?cl01(instab*cl01(max(0.,a)/4.))*(Pm/P):0.;
+    float liftL=max(0.,aDyn)*Wlo*cl01((rh-.42)/.45);
+    float liftM=max(0.,aDyn)*Wmid*cl01((rhm-.4)/.5);
+    Poro=min(.28*Wlo,max(0.,.014*oroUp*Wlo*cl01((rh-.32)/.5)*(.55+.45*lf)));
+    Pconv=min(.32*Wlo+.18*Wmid,max(0.,capeTrig*(.0035+.011*cl01((cape-250.)/2200.))*max(Wlo,.4)));
+    float Pls=satL+.009*liftL*(.5+.5*instab), Pms=satM+.007*liftM*(.4+.6*instab);
+    Pl=min(.55*Wlo,max(0.,Pls+.70*Poro+.55*Pconv));
+    Pm=min(.55*Wmid,max(0.,Pms+.30*Poro+.45*Pconv));
+    P=Pl+Pm; convFrac=P>1e-6?cl01((Pconv+.25*instab*max(0.,aDyn)*.004)/P):0.;
   }
   float WloN=Wlo, WmidN=Wmid, snN=snow, soN=soil;
   if(uLive==1){
-    if(uMoi==1){WloN=max(0.,Wlo+E-Pl); WmidN=max(0.,Wmid-Pm);}
-    else{WloN=Wlo+(.45*PWs-Wlo)*.1; WmidN=Wmid+(.25*PWm-Wmid)*.1;}
+    if(uMoi==1){
+      float blMix=.12*unstab*day, target=Wlo*.62+Wmid*.38, ex=blMix*(Wlo-target);
+      float wL=max(0.,Wlo+E-Pl-ex), wM=max(0.,Wmid-Pm+ex);
+      wM=max(0.,wM-.005*oroDn*wM*cl01((rhm-.28)/.5));
+      WloN=wL; WmidN=wM;
+    }else{WloN=Wlo+(.45*PWs-Wlo)*.1; WmidN=Wmid+(.25*PWm-Wmid)*.1;}
     float frz=cl01((1.5-T2)/3.);
     float prSnow=P*frz, prRain=P*(1.-frz);
     float sn=snow+prSnow*(uDt/3600.), melt=0.;
@@ -423,25 +458,23 @@ void main(){
     float ff=0.;
     if(uLive==1 && j>0 && j<NY()-1){
       float swabs=uSol==1?.12*swin*(1.-.35*cld):0.;
-      float GR=9.81, CPA=1004., LV=2.5e6, HEFF=.6;
-      // accumulate heating into this level from interfaces
+      float deep=cl01((cape-800.)/2000.);
       int lev=uOut-10;
       for(int l=0;l<4;l++){
-        float tLev=.5*((l<=3? (l==0?tka4:(l==1?tka3:(l==2?tka2:tka1))) : tka0) );
-        // use proper pair
         float tkA = l==0?tka4:(l==1?tka3:(l==2?tka2:tka1));
         float tkB = l==0?tka3:(l==1?tka2:(l==2?tka1:tka0));
-        tLev=.5*(tkA+tkB);
+        float tLev=.5*(tkA+tkB);
         float trad=uTR[l]-.28*(ala-42.)-3.*float(uHemi)*cos(6.2831853*(doy-18.)/365.)-6.*cl01(float(l)/3.);
         float Hl=swabs*GR/(CPA*60000.)-7e-5*(tLev-trad)*(1.-.45*cld);
-        if(l==3) Hl+=H*GR/(CPA*15000.);
+        if(l==3) Hl+=H*GR/(CPA*15000.)*(1.+.35*unstab*day);
+        if(l==3 && lf>.4) Hl-=1.2e-5*stab*(1.-day);
         if(uMoi==1){
-          float wProf=uFLS[l]*(1.-convFrac)+uFCV[l]*convFrac;
+          float fcvL=(1.-deep)*uFCV[l]+deep*(l==0?.02:(l==1?.22:(l==2?.48:.28)));
+          float wProf=uFLS[l]*(1.-convFrac)+fcvL*convFrac;
           Hl+=LV*P*wProf/(3600.*CPA*uMASSL[l]);
         }
         Hl=clamp(Hl,-3e-4,3e-4);
         float h=Hl/uKTK[l]*HEFF;
-        // FF[l] -= CC[l][l+1]*h; FF[l+1] += CC[l+1][l]*h
         if(lev==l) ff -= uCC[l*5+(l+1)]*h;
         if(lev==l+1) ff += uCC[(l+1)*5+l]*h;
       }

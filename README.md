@@ -19,9 +19,12 @@ Then visit `http://127.0.0.1:8765`.
 - Stabilized QG core: hyperviscosity, Rayleigh damping, equatorial/polar sponges, CFL-aware substepping
 - Synthetic starts plus baked analysis samples under `data/samples/`
 - Two-layer moisture with emergent condensation–heating
+- CAPE/CIN-triggered convection (deep heating profile when CAPE is large)
+- Soft-capped orographic upslope rain with a weak rain shadow
+- Stability-dependent boundary layer for 10 m wind and surface fluxes
 - Start-date season, SST, sea ice, snow pack, soil moisture
 - Natural Earth–based land/elev/SST packs and coast strokes
-- Diagnostics only: CAPE, CINH, lightning
+- Lightning stays a display diagnostic from CAPE and cloud
 
 ## Controls
 
