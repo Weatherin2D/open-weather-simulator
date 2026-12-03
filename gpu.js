@@ -114,13 +114,20 @@ precision highp sampler2D;
 precision highp sampler2DArray;
 in vec2 vUv; out float o;
 uniform ivec2 uSize; uniform float uD; uniform int uHemi;
+uniform float uLatS,uLatN,uLon0,uDLon; uniform int uPeriodic;
 int NX(){return uSize.x;} int NY(){return uSize.y;}
 ivec2 pix(){return ivec2(gl_FragCoord.xy);}
-int wrapX(int i){int n=NX(); i%=n; if(i<0)i+=n; return i;}
+int wrapX(int i){
+  int n=NX();
+  if(uPeriodic==1){ i%=n; if(i<0)i+=n; return i; }
+  return clamp(i,0,n-1);
+}
 ivec2 nb(int i,int j){return ivec2(wrapX(i), clamp(j,0,NY()-1));}
 float F(sampler2DArray t,int L,int i,int j){return texelFetch(t,ivec3(nb(i,j),L),0).r;}
 float F2(sampler2D t,int i,int j){return texelFetch(t,nb(i,j),0).r;}
-float absLat(int j){return abs(float(uHemi)*(0.+float(j)*(80.)/max(1.,float(NY()-1))));}
+float latOf(int j){return uLatS+float(j)*(uLatN-uLatS)/max(1.,float(NY()-1));}
+float absLat(int j){return abs(latOf(j));}
+float lonOf(int i){return uLon0+float(i)*uDLon/float(NX());}
 `;
 
     const P = {};
@@ -213,14 +220,21 @@ void main(){
   m/=float(NX());
   float rj=texelFetch(uQR,ivec2(j,uLayer),0).r;
   float ala=absLat(j);
-  float sponge=3e-5*exp(-((ala-0.)/8.)*((ala-0.)/8.))+1.2e-5*exp(-((ala-uLAT1)/7.)*((ala-uLAT1)/7.));
+  float edge=float(min(j,NY()-1-j));
+  float sponge=3e-5*exp(-(edge*edge)/36.);
+  if(uPeriodic==1){
+    sponge+=3e-5*exp(-((ala-0.)/8.)*((ala-0.)/8.))+1.2e-5*exp(-((ala-uLAT1)/7.)*((ala-uLAT1)/7.));
+  } else {
+    float ex=float(min(i,NX()-1-i));
+    sponge+=4e-5*exp(-(ex*ex)/25.);
+  }
   float lf=texelFetch(uLF,p,0).r;
   float lp=texelFetch(uLP,p,0).r;
   float fric = uIsTop==1 ? uRE*(.7+.75*lf)*lp : 0.;
   float doy=uStartDoy+uTime/24.;
   float jetLat=45.+5.*cos(6.2831853*(doy-20.)/365.);
   float track=exp(-((ala-jetLat)/15.)*((ala-jetLat)/15.));
-  float lon=float(i)*360./float(NX());
+  float lon=lonOf(i);
   float sw=2.0e-11*track*(uLayer<3?1.:.55)*(sin((lon-float(uHemi)*35.)*0.01745329252)+.4*sin(2.*(lon+float(uHemi)*70.)*0.01745329252));
   o=-jq - uBeta*(pe-pw)/(2.*uD) - uRF*(z-m) - (m-rj)/uTAU + uNU*lz - uNU4*l4 + ff - sponge*(z-m) + sw - fric;
 }`);
@@ -294,7 +308,7 @@ void main(){
   ivec2 p=pix(); int i=p.x,j=p.y;
   int jn=min(j+1,NY()-1), js=max(j-1,0);
   float dy=float(jn-js)*uD;
-  float lat=float(uHemi)*(0.+float(j)*80./max(1.,float(NY()-1)));
+  float lat=latOf(j);
   float ala=abs(lat);
   float pl=0.01745329252;
   float doy=uStartDoy+uTime/24.;
@@ -305,7 +319,7 @@ void main(){
   float seas=-float(uHemi)*cos(6.2831853*(doy-35.)/365.); // NH warm in Jul; SH warm in Jan
   float amp=3.0+1.6*cos((ala-40.)*pl);
   float sst0=texelFetch(uSST0,p,0).r;
-  float sstNow=clamp(sst0+amp*seas*(.55+.45*cos(float(i)*6.2831853/float(NX()))), -1.8, 32.);
+  float sstNow=clamp(sst0+amp*seas*(.55+.45*cos(lonOf(i)*0.01745329252)), -1.8, 32.);
 
   // streamfunction / thickness temps
   float p0=texelFetch(uP,ivec3(p,0),0).r;
@@ -338,7 +352,8 @@ void main(){
   if(uLive==1 && j>0 && j<NY()-1){
     float xi=float(i)-uw*uDt/uD; float yj=float(j)-vw*uDt/uD;
     yj=clamp(yj,1.,float(NY()-2));
-    xi=mod(xi,float(NX())); if(xi<0.) xi+=float(NX());
+    if(uPeriodic==1){ xi=mod(xi,float(NX())); if(xi<0.) xi+=float(NX()); }
+    else { xi=clamp(xi,0.,float(NX())-1.001); }
     int i0=int(floor(xi)), j0=int(floor(yj));
     float fx=xi-float(i0), fy=yj-float(j0);
     int i1=wrapX(i0+1);
@@ -347,7 +362,8 @@ void main(){
     Wlo=mix(mix(a00,a10,fx), mix(a01,a11,fx), fy);
     xi=float(i)-um*uDt/uD; yj=float(j)-vm*uDt/uD;
     yj=clamp(yj,1.,float(NY()-2));
-    xi=mod(xi,float(NX())); if(xi<0.) xi+=float(NX());
+    if(uPeriodic==1){ xi=mod(xi,float(NX())); if(xi<0.) xi+=float(NX()); }
+    else { xi=clamp(xi,0.,float(NX())-1.001); }
     i0=int(floor(xi)); j0=int(floor(yj)); fx=xi-float(i0); fy=yj-float(j0); i1=wrapX(i0+1);
     a00=texelFetch(uZ,ivec3(i0,j0,7),0).r; a10=texelFetch(uZ,ivec3(i1,j0,7),0).r;
     a01=texelFetch(uZ,ivec3(i0,j0+1,7),0).r; a11=texelFetch(uZ,ivec3(i1,j0+1,7),0).r;
@@ -412,7 +428,7 @@ void main(){
   float instab=cl01(max(0.,b700)*10.+max(0.,b500)*14.+max(0.,T2-t8)/12.);
   float stab=cl01((2.-(T2-t8))/6.), unstab=cl01((T2-t8)/5.);
   float capeTrig=cl01((cape-50.)/700.)*cl01((180.+cin)/180.)*cl01((rh-.38)/.4);
-  float hh=(ut+float(i)*360./float(NX())/15.-12.)*3.14159265/12.;
+  float hh=(ut+lonOf(i)/15.-12.)*3.14159265/12.;
   float sphi=sin(lat*pl), cphi=cos(lat*pl);
   float cz=sphi*sd+cphi*cd*cos(hh);
   float swin=uSol==1?1361.*ecc*max(0.,cz):0.;
@@ -550,6 +566,7 @@ void main(){
     return P;
   }
 
+  let LAST_ERR = null;
   function createContext() {
     const g = makeGL();
     if (!g) return null;
@@ -558,6 +575,7 @@ void main(){
     try {
       programs = buildAll(gl);
     } catch (e) {
+      LAST_ERR = String(e && e.message ? e.message : e);
       console.warn("WebGL shader build failed:", e);
       return null;
     }
@@ -573,7 +591,6 @@ void main(){
   }
 
   let SHARED = null;
-  let LAST_ERR = null;
   function shared() {
     if (SHARED === undefined) return null;
     if (SHARED) return SHARED;
@@ -631,6 +648,11 @@ void main(){
     gl.uniform2i(U(gl, prog, "uSize"), m.NX, m.NY);
     gl.uniform1f(U(gl, prog, "uD"), m.D);
     gl.uniform1i(U(gl, prog, "uHemi"), m.HEMI);
+    gl.uniform1f(U(gl, prog, "uLatS"), m.latS != null ? m.latS : (m.HEMI > 0 ? 0 : -80));
+    gl.uniform1f(U(gl, prog, "uLatN"), m.latN != null ? m.latN : (m.HEMI > 0 ? 80 : 0));
+    gl.uniform1f(U(gl, prog, "uLon0"), m.lon0 != null ? m.lon0 : 0);
+    gl.uniform1f(U(gl, prog, "uDLon"), m.dLon != null ? m.dLon : 360);
+    gl.uniform1i(U(gl, prog, "uPeriodic"), m.periodic != null ? m.periodic : 1);
   };
   GpuModel.prototype._bindTexArray = function (prog, name, tex, unit) {
     const { gl } = shared();
@@ -816,6 +838,11 @@ void main(){
       N: opts.NX * opts.NY,
       D: opts.D,
       HEMI: opts.HEMI,
+      latS: opts.latS != null ? opts.latS : (opts.HEMI > 0 ? 0 : -80),
+      latN: opts.latN != null ? opts.latN : (opts.HEMI > 0 ? 80 : 0),
+      lon0: opts.lon0 != null ? opts.lon0 : 0,
+      dLon: opts.dLon != null ? opts.dLon : 360,
+      periodic: opts.periodic != null ? opts.periodic : 1,
       OMM: opts.OMM,
       RTM: opts.RTM,
       WN: opts.WN,
@@ -1075,7 +1102,7 @@ void main(){
       gl.uniform1f(U(gl, prog, "uNU"), this.meta.NU);
       gl.uniform1f(U(gl, prog, "uNU4"), this.meta.NU4);
       gl.uniform1f(U(gl, prog, "uTAU"), 3.5 * 86400);
-      gl.uniform1f(U(gl, prog, "uLAT1"), 80);
+      gl.uniform1f(U(gl, prog, "uLAT1"), Math.abs(this.meta.latN != null ? this.meta.latN : 80));
       gl.uniform1f(U(gl, prog, "uTime"), this.time || 0);
       gl.uniform1f(U(gl, prog, "uStartDoy"), this.meta.startDoy || 317);
       this._bindDraw(dstK, k);

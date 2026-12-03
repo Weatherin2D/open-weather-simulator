@@ -12,9 +12,13 @@ python3 -m http.server 8765 --bind 127.0.0.1
 
 Then visit `http://127.0.0.1:8765`.
 
+## Domain setup
+
+On launch, pick a rectangular domain on the world map (drag to move, corner handles to resize). Choose **domain resolution** (grid spacing inside the box) and **outer resolution** (coarser parent hemisphere that nests into the domain rim each hour). **Full hemisphere** keeps the classic equator–80° channel. Use **Change domain** in the toolbar to return to the picker.
+
 ## What it simulates
 
-- Dual hemisphere modes: Northern or Southern, **equator to 80°**
+- Limited-area domains anywhere midlatitude, or a full-hemisphere channel
 - Five coupled levels: 850, 700, 500, 300, and 250 hPa
 - Stabilized QG core tuned toward Weather3D-like midlatitude systems: softer hyperviscosity, ~3.5-day zonal relax, stationary-wave nudge, delayed condensation, land–sea flux contrast
 - Above High resolution, harmonic/biharmonic viscosity scale with grid spacing so finer runs stay numerically stable
@@ -31,9 +35,9 @@ Then visit `http://127.0.0.1:8765`.
 
 ## Controls
 
-- **Hemisphere / Start date / Start**: domain, season, and IC
+- **Domain picker**: area, size, domain Δx, outer Δx, start date
 - **Play / speed**: integrate the model (up to 768 h/s on GPU with larger step batches)
-- **Resolution**: Low through Hyper (~470 km down to ~18 km); finer grids keep the same moist physics and CFL substepping
+- **Map**: Domain view, outer hemisphere, or named regions
 - **Warm / Cool / Add low / Add high / Move L/H**: edit *Your run*
 - **Save / Load**: checkpoint JSON (`format: 3`)
 

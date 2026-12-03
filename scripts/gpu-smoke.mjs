@@ -38,7 +38,7 @@ window.__RESULT=null;
 async function main(){
   const out={ok:false,steps:0,backend:null,err:null,maxP:0};
   try{
-    if(!(window.OWSGpu&&OWSGpu.available())) throw new Error('OWSGpu.available false: '+(OWSGpu.lastError&&OWSGpu.lastError()));
+    if(!(window.OWSGpu&&OWSGpu.available())) throw new Error('OWSGpu.available false: '+(OWSGpu.lastError&&OWSGpu.lastError()||'no lastError'));
     out.backend='webgl';
     const html=await (await fetch('index.html')).text();
     const model=html.match(/<script id="model"[^>]*>([\\s\\S]*?)<\\/script>/)[1];
@@ -79,6 +79,19 @@ async function main(){
     let mh=0; for(const v of hi.p){const a=Math.abs(v); if(Number.isFinite(a)&&a>mh)mh=a}
     if(!Number.isFinite(mh) || mh>1e12) throw new Error('unstable hi maxP='+mh);
     out.hi={NX:metaHi.NX,NY:metaHi.NY,maxP:mh};
+    // Very high (448×149) — catches viscosity scaling regressions.
+    cpu({t:'setup',res:3,hemi:1,startDoy:15,land:b64(env.land),elev:b64(env.elev),sst:b64(env.sst)});
+    const metaVH=cpu({t:'gridmeta'})[0];
+    gpu.setup(metaVH);
+    const seededVH=cpu({t:'seed',pr:0})[0];
+    const zVH=cpu({t:'getz'})[0].z;
+    gpu.uploadState(new Float32Array(zVH), new Float32Array(seededVH.p), 0);
+    gpu.physics(0);
+    gpu.stepN(1);
+    const vh=gpu.downloadLight();
+    let mv=0,bv=0; for(const v of vh.p){if(!Number.isFinite(v))bv++; else {const a=Math.abs(v); if(a>mv)mv=a}}
+    if(bv||!Number.isFinite(mv)||mv>1e12) throw new Error('unstable VH bad='+bv+' maxP='+mv);
+    out.vh={NX:metaVH.NX,NY:metaVH.NY,maxP:mv,NU:metaVH.NU,NU4:metaVH.NU4};
     // Southern Hemisphere short run (Coriolis/TOP/SST season path).
     const envSh=await (await fetch('data/env/sh_med.json')).json();
     cpu({t:'setup',res:1,hemi:-1,startDoy:15,land:b64(envSh.land),elev:b64(envSh.elev),sst:b64(envSh.sst)});
@@ -95,6 +108,20 @@ async function main(){
     if(!Number.isFinite(ms) || ms>1e12) throw new Error('unstable SH maxP='+ms);
     if(!Number.isFinite(sh.x[Math.floor(metaSh.N/2)])) throw new Error('nonfinite SH x');
     out.sh={NX:metaSh.NX,NY:metaSh.NY,HEMI:metaSh.HEMI,maxP:ms};
+    // Limited-area domain + outer nest geometry.
+    const dom={lat:50,lon:10,lx:4000,ly:3000,dxKm:120,outerDxKm:240,hemi:1,latS:36.5,latN:63.5,lonW:-25.5,dLon:71,NX:120,NY:92,D:120e3,periodic:0,outerRes:1,fullHemi:false};
+    cpu({t:'setup',res:1,hemi:1,domain:dom,startDoy:15,land:b64(env.land),elev:b64(env.elev),sst:b64(env.sst)});
+    const metaD=cpu({t:'gridmeta'})[0];
+    if(metaD.NX!==120||metaD.periodic!==0) throw new Error('domain meta bad '+JSON.stringify({NX:metaD.NX,periodic:metaD.periodic,latS:metaD.latS}));
+    gpu.setup(metaD);
+    const seededD=cpu({t:'seed',pr:0})[0];
+    const zD=cpu({t:'getz'})[0].z;
+    gpu.uploadState(new Float32Array(zD), new Float32Array(seededD.p), 0);
+    gpu.physics(0); gpu.stepN(2);
+    const dd=gpu.downloadLight();
+    let md=0; for(const v of dd.p){const a=Math.abs(v); if(Number.isFinite(a)&&a>md)md=a}
+    if(!Number.isFinite(md)||md>1e12) throw new Error('unstable domain maxP='+md);
+    out.domain={NX:metaD.NX,NY:metaD.NY,periodic:metaD.periodic,maxP:md}; // domain nest smoke
     out.ok=true;
   }catch(e){ out.err=String(e&&e.stack||e); }
   window.__RESULT=out;
