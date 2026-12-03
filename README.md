@@ -25,6 +25,7 @@ Then visit `http://127.0.0.1:8765`.
 - Start-date season, SST, sea ice, snow pack, soil moisture
 - Natural Earth–based land/elev/SST packs and coast strokes
 - Lightning stays a display diagnostic from CAPE and cloud
+- CAPE uses layer RH and parcel θe (shared by physics and maps); topographic PV and Ekman turning respect hemisphere; SST season matches atmospheric heating
 
 ## Controls
 

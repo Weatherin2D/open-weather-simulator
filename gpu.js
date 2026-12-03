@@ -298,7 +298,7 @@ void main(){
   float sd=sin(dec), cd=cos(dec);
   float ecc=1.+.033*cos(6.2831853*doy/365.);
   float ut=mod(uTime,24.);
-  float seas=float(uHemi)*cos(6.2831853*(doy-35.)/365.);
+  float seas=-float(uHemi)*cos(6.2831853*(doy-35.)/365.); // NH warm in Jul; SH warm in Jan
   float amp=4.2+2.2*cos((ala-35.)*pl);
   float sst0=texelFetch(uSST0,p,0).r;
   float sstNow=clamp(sst0+amp*seas*(.55+.45*cos(float(i)*6.2831853/float(NX()))), -1.8, 32.);
@@ -375,24 +375,34 @@ void main(){
   float TH2=(tka2+273.15)*uPIK[2];
   float TH3=(tka1+273.15)*uPIK[1];
   float TH4=(tka0+273.15)*uPIK[0];
-  // CAPE/CIN from surface parcel (matches CPU capeCalc, levels bottom→top)
+  // CAPE/CIN: env θe from layer RH; parcel θe from potential temperature (matches CPU).
   float GR=9.81, CPA=1004., LV=2.5e6, HEFF=.6;
-  float te0=TH0*exp(LV*rsat(tka4,uPL[4])/(CPA*(tka4+273.15)));
-  float te1=TH1*exp(LV*rsat(tka3,uPL[3])/(CPA*(tka3+273.15)));
-  float te2=TH2*exp(LV*rsat(tka2,uPL[2])/(CPA*(tka2+273.15)));
-  float te3=TH3*exp(LV*rsat(tka1,uPL[1])/(CPA*(tka1+273.15)));
-  float te4=TH4*exp(LV*rsat(tka0,uPL[0])/(CPA*(tka0+273.15)));
   float rhs=min(.95,.35+.55*rh);
+  float rhL=clamp(rh,.05,1.05), rhM=clamp(rhm,.05,1.05);
+  float rh0=rhL, rh1=.55*rhL+.45*rhM, rh2=min(rhM,.95), rh3=rh2, rh4=rh2;
+  float te0=TH0*exp(LV*min(.98,rh0)*rsat(tka4,uPL[4])/(CPA*(tka4+273.15)));
+  float te1=TH1*exp(LV*min(.98,rh1)*rsat(tka3,uPL[3])/(CPA*(tka3+273.15)));
+  float te2=TH2*exp(LV*min(.98,rh2)*rsat(tka2,uPL[2])/(CPA*(tka2+273.15)));
+  float te3=TH3*exp(LV*min(.98,rh3)*rsat(tka1,uPL[1])/(CPA*(tka1+273.15)));
+  float te4=TH4*exp(LV*min(.98,rh4)*rsat(tka0,uPL[0])/(CPA*(tka0+273.15)));
   float tk=T2+273.15;
-  float tep=tk*exp(LV*rhs*rsat(T2,1000.)/(CPA*tk));
+  float thParcCape=tk*pow(1000./1013.25,.286);
+  float tep=thParcCape*exp(LV*min(.98,max(0.,rhs))*rsat(T2,1000.)/(CPA*tk));
   float z0=uZREF[4]+uF0ABS/uG*p4, z1=uZREF[3]+uF0ABS/uG*p3, z2=uZREF[2]+uF0ABS/uG*p2, z3=uZREF[1]+uF0ABS/uG*p1, z4=uZREF[0]+uF0ABS/uG*p0;
   float cape=0., cin=0.;
-  float bA,bB,bm,dz;
-  bA=GR*(tep-te0)/te0; bB=GR*(tep-te1)/te1; bm=.5*(bA+bB); dz=z1-z0; if(bm>0.) cape+=bm*dz; else cin+=bm*dz;
-  bA=bB; bB=GR*(tep-te2)/te2; bm=.5*(bA+bB); dz=z2-z1; if(bm>0.) cape+=bm*dz; else cin+=bm*dz;
-  bA=bB; bB=GR*(tep-te3)/te3; bm=.5*(bA+bB); dz=z3-z2; if(bm>0.) cape+=bm*dz;
-  bA=bB; bB=GR*(tep-te4)/te4; bm=.5*(bA+bB); dz=z4-z3; if(bm>0.) cape+=bm*dz;
-  cape=min(cape,6000.); cin=cape<50.?0.:max(cin,-400.);
+  float bA=GR*(tep-te0)/max(te0,1.), bB=GR*(tep-te1)/max(te1,1.), bm=.5*(bA+bB), dz=z1-z0;
+  int stage=0; // 0=below LFC, 1=buoyant, 2=above EL
+  if(bm>0.){cape+=bm*dz; stage=1;} else cin+=bm*dz;
+  bA=bB; bB=GR*(tep-te2)/max(te2,1.); bm=.5*(bA+bB); dz=z2-z1;
+  if(stage==0){if(bm>0.){cape+=bm*dz; stage=1;} else cin+=bm*dz;}
+  else if(stage==1){if(bm>0.) cape+=bm*dz; else stage=2;}
+  bA=bB; bB=GR*(tep-te3)/max(te3,1.); bm=.5*(bA+bB); dz=z3-z2;
+  if(stage==0){if(bm>0.){cape+=bm*dz; stage=1;} else cin+=bm*dz;}
+  else if(stage==1){if(bm>0.) cape+=bm*dz; else stage=2;}
+  bA=bB; bB=GR*(tep-te4)/max(te4,1.); bm=.5*(bA+bB); dz=z4-z3;
+  if(stage==0){if(bm>0.){cape+=bm*dz; stage=1;} else cin+=bm*dz;}
+  else if(stage==1){if(bm>0.) cape+=bm*dz;}
+  cape=min(max(0.,cape),6000.); cin=cape<50.?0.:max(cin,-400.);
   float b700=(thParc-TH1)/max(TH1,1.);
   float b500=(thParc-TH2)/max(TH2,1.);
   float instab=cl01(max(0.,b700)*10.+max(0.,b500)*14.+max(0.,T2-t8)/12.);
@@ -461,9 +471,9 @@ void main(){
       float deep=cl01((cape-800.)/2000.);
       int lev=uOut-10;
       for(int l=0;l<4;l++){
-        float tkA = l==0?tka4:(l==1?tka3:(l==2?tka2:tka1));
-        float tkB = l==0?tka3:(l==1?tka2:(l==2?tka1:tka0));
-        float tLev=.5*(tkA+tkB);
+        float tkA = l==0?tka0:(l==1?tka1:(l==2?tka2:tka3));
+        float tkB = l==0?tka1:(l==1?tka2:(l==2?tka3:tka4));
+        float tLev=.5*(tkA+tkB); // top→bottom interfaces match uTR[l]
         float trad=uTR[l]-.28*(ala-42.)-3.*float(uHemi)*cos(6.2831853*(doy-18.)/365.)-6.*cl01(float(l)/3.);
         float Hl=swabs*GR/(CPA*60000.)-7e-5*(tLev-trad)*(1.-.45*cld);
         if(l==3) Hl+=H*GR/(CPA*15000.)*(1.+.35*unstab*day);

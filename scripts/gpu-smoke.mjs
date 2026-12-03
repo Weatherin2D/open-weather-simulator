@@ -79,6 +79,22 @@ async function main(){
     let mh=0; for(const v of hi.p){const a=Math.abs(v); if(Number.isFinite(a)&&a>mh)mh=a}
     if(!Number.isFinite(mh) || mh>1e12) throw new Error('unstable hi maxP='+mh);
     out.hi={NX:metaHi.NX,NY:metaHi.NY,maxP:mh};
+    // Southern Hemisphere short run (Coriolis/TOP/SST season path).
+    const envSh=await (await fetch('data/env/sh_med.json')).json();
+    cpu({t:'setup',res:1,hemi:-1,startDoy:15,land:b64(envSh.land),elev:b64(envSh.elev),sst:b64(envSh.sst)});
+    const metaSh=cpu({t:'gridmeta'})[0];
+    if(metaSh.HEMI!==-1) throw new Error('expected HEMI=-1');
+    gpu.setup(metaSh);
+    const seededSh=cpu({t:'seed',pr:0})[0];
+    const zSh=cpu({t:'getz'})[0].z;
+    gpu.uploadState(new Float32Array(zSh), new Float32Array(seededSh.p), 0);
+    gpu.physics(0);
+    gpu.stepN(3);
+    const sh=gpu.downloadLight();
+    let ms=0; for(const v of sh.p){const a=Math.abs(v); if(Number.isFinite(a)&&a>ms)ms=a}
+    if(!Number.isFinite(ms) || ms>1e12) throw new Error('unstable SH maxP='+ms);
+    if(!Number.isFinite(sh.x[Math.floor(metaSh.N/2)])) throw new Error('nonfinite SH x');
+    out.sh={NX:metaSh.NX,NY:metaSh.NY,HEMI:metaSh.HEMI,maxP:ms};
     out.ok=true;
   }catch(e){ out.err=String(e&&e.stack||e); }
   window.__RESULT=out;

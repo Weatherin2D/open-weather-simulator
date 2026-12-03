@@ -104,7 +104,7 @@ function setupGrid(res,light,hemi){
    else{sst+=5*Math.exp(-(((ala-40)/10)**2)-(ld(lo,-50)/16)**2)+4.5*Math.exp(-(((ala-35)/9)**2)-(ld(lo,25)/14)**2)+5.5*Math.exp(-(((ala-35)/10)**2)-(ld(lo,155)/16)**2);
     sst-=4*Math.exp(-(((ala-25)/8)**2)-(ld(lo,-75)/12)**2)+3.5*Math.exp(-(((ala-30)/9)**2)-(ld(lo,15)/12)**2)}
    if(ala>68)sst=Math.min(sst,0.5-(ala-68)*.7);
-   SSTC0[c]=Math.max(-1.8,Math.min(32,sst));SSTC[c]=SSTC0[c];TOP[c]=F0/8000*elev[c];
+   SSTC0[c]=Math.max(-1.8,Math.min(32,sst));SSTC[c]=SSTC0[c];TOP[c]=F0ABS/8000*elev[c];
    if(j>0&&j<NY-1){OGX[c]=(elev[j*NX+XE[i]]-elev[j*NX+XW[i]])/(2*D);OGY[c]=(elev[c+NX]-elev[c-NX])/(2*D)}}
 }
 
@@ -166,14 +166,21 @@ function levels(p,c,e,w,n,s,dy){
 const GR=9.81,CPA=1004,LV=2.5e6,DT2=10,HEFF=.6,NAUX=10,MASSL=[5000,20000,20000,15000].map(d=>d/GR),FLS=[0,.15,.5,.35],FCV=[.05,.35,.4,.2],FCV_DEEP=[.02,.22,.48,.28];
 // CAPE and CINH from lifting a surface parcel (conserving equivalent potential temperature) through the profile set by levels().
 // Used both as map diagnostics and to trigger convective rain / deep heating in physics().
-function capeCalc(t2,rhs){for(let L=0;L<NLEV;L++){const k=NLEV-1-L;TE[L]=TH[L]*Math.exp(LV*rsat(TKA[k],PL[k])/(CPA*(TKA[k]+273.15)))}
- const tk=t2+273.15,tep=tk*Math.exp(LV*rhs*rsat(t2,1000)/(CPA*tk));let cape=0,cin=0;
- for(let L=0;L<4;L++){const b0=GR*(tep-TE[L])/TE[L],b1=GR*(tep-TE[L+1])/TE[L+1],bm=(b0+b1)/2,dz=ZL[L+1]-ZL[L];if(bm>0)cape+=bm*dz;else if(L<2)cin+=bm*dz}
- CAPEV=Math.min(cape,6000);CINV=CAPEV<50?0:Math.max(cin,-400)}
+function capeCalc(t2,rhs,rhLo,rhMid){
+ // Env uses actual layer RH (not saturation θes); parcel uses θe from potential temperature.
+ const rhL=rhLo==null?Math.min(.95,Math.max(.05,rhs)):Math.min(1.05,Math.max(0.05,rhLo));
+ const rhM=rhMid==null?rhL:Math.min(1.05,Math.max(0.05,rhMid));
+ for(let L=0;L<NLEV;L++){const k=NLEV-1-L;const rhLev=L===0?rhL:L===1?(.55*rhL+.45*rhM):Math.min(rhM,.95);
+  const rEnv=Math.min(.98,rhLev)*rsat(TKA[k],PL[k]);TE[L]=TH[L]*Math.exp(LV*rEnv/(CPA*(TKA[k]+273.15)))}
+ const tk=t2+273.15,thParc=tk*Math.pow(1000/1013.25,.286),rParc=Math.min(.98,Math.max(0,rhs))*rsat(t2,1000);
+ const tep=thParc*Math.exp(LV*rParc/(CPA*tk));let cape=0,cin=0,lfc=false;
+ for(let L=0;L<4;L++){const b0=GR*(tep-TE[L])/Math.max(TE[L],1),b1=GR*(tep-TE[L+1])/Math.max(TE[L+1],1),bm=(b0+b1)/2,dz=ZL[L+1]-ZL[L];
+  if(!lfc){if(bm>0){lfc=true;cape+=bm*dz}else cin+=bm*dz}else{if(bm>0)cape+=bm*dz;else break}}
+ CAPEV=Math.min(Math.max(0,cape),6000);CINV=CAPEV<50?0:Math.max(cin,-400)}
 let CFG={sol:true,moi:true},LF,SSTC,SSTC0,OGX,OGY,FF,UWm,VWm,UMm,VMm,WA,WAm;
 const pws=t=>12*Math.exp(.067*t),cloudTot=(rh,a)=>cl01(.1+.75*cl01((rh-.35)/.55)+.12*Math.max(0,a)),t2m=(t8,ts)=>{const a=t8+DT2;return a+.35*(ts-a)};
 // Stability-dependent 10 m reduction and Ekman turning from 850 hPa wind (land rougher / night more reduced).
-function wind10(u8,v8,lf,stab){const red=.40+.30*(1-stab)+.10*(1-lf),ang=.45+.25*lf+.20*stab,ca=Math.cos(ang),sa=Math.sin(ang);
+function wind10(u8,v8,lf,stab){const red=.40+.30*(1-stab)+.10*(1-lf),ang=.45+.25*lf+.20*stab,ca=Math.cos(ang),sa=Math.sin(ang)*HEMI;
  return[red*(u8*ca-v8*sa),red*(u8*sa+v8*ca)]}
 function initSurf(S){const p=S.p,z=S.z;for(let j=0;j<NY;j++){const jn=Math.min(j+1,NY-1),js=Math.max(j-1,0),dy=(jn-js)*D,ala=ABS_LAT(j);for(let i=0;i<NX;i++){const c=j*NX+i;
  levels(p,c,j*NX+XE[i],j*NX+XW[i],jn*NX+i,js*NX+i,dy);z[5*N+c]=LF[c]*(TKA[4]+DT2)+(1-LF[c])*SSTC[c];
@@ -189,7 +196,7 @@ function initSurf(S){const p=S.p,z=S.z;for(let j=0;j<NY;j++){const jn=Math.min(j
 // Latent/sensible heating enter the dynamics as potential-vorticity forcing (FF).
 function physics(S,dt){const p=S.p,z=S.z,x=S.x,t=S.time||0,doy=START_DOY+t/24,dec=-23.44*Math.PI/180*Math.cos(2*Math.PI*(doy+10)/365),sd=Math.sin(dec),cd=Math.cos(dec),ecc=1+.033*Math.cos(2*Math.PI*doy/365),ut=t%24,TS=5*N,WL=6*N,WM=7*N,SN=8*N,SO=9*N,cs=CFG.sol,cm=CFG.moi,live=dt>0,pl=Math.PI/180;
  // Seasonal SST; SH season flipped via HEMI on the annual cosine.
- const seas=HEMI*Math.cos(2*Math.PI*(doy-35)/365);
+ const seas=-HEMI*Math.cos(2*Math.PI*(doy-35)/365); // NH warm in Jul; SH warm in Jan
  for(let j=0;j<NY;j++){const ala=ABS_LAT(j),amp=4.2+2.2*Math.cos((ala-35)*pl);for(let i=0;i<NX;i++){const c=j*NX+i;SSTC[c]=Math.max(-1.8,Math.min(32,SSTC0[c]+amp*seas*(0.55+0.45*Math.cos(i*2*Math.PI/NX))))}}
  // Low-level and mid-level winds for two-layer moisture advection.
  for(let j=0;j<NY;j++){const jn=Math.min(j+1,NY-1),js=Math.max(j-1,0),dy=(jn-js)*D;for(let i=0;i<NX;i++){const c=j*NX+i,e=j*NX+XE[i],w=j*NX+XW[i],n=jn*NX+i,s=js*NX+i;
@@ -215,7 +222,7 @@ function physics(S,dt){const p=S.p,z=S.z,x=S.x,t=S.time||0,doy=START_DOY+t/24,de
    const b700=(thParc-TH[1])/Math.max(TH[1],1),b500=(thParc-TH[2])/Math.max(TH[2],1);
    const instab=cl01(Math.max(0,b700)*10+Math.max(0,b500)*14+Math.max(0,T2-t8)/12);
    const stab=cl01((2-(T2-t8))/6),unstab=cl01((T2-t8)/5);
-   capeCalc(T2,Math.min(.95,.35+.55*rh));
+   capeCalc(T2,Math.min(.95,.35+.55*rh),rh,rhm);
    const cape=CAPEV,cin=CINV,capeTrig=cl01((cape-80)/700)*cl01((180+cin)/180)*cl01((rh-.38)/.4);
    const hh=(ut+i*360/NX/15-12)*Math.PI/12,cz=sphi*sd+cphi*cd*Math.cos(hh),swin=cs?1361*ecc*Math.max(0,cz):0,
     sdn=swin*.78*(1-.62*cld),day=cl01(swin/350);
@@ -256,7 +263,7 @@ function physics(S,dt){const p=S.p,z=S.z,x=S.x,t=S.time||0,doy=START_DOY+t/24,de
     let so=soil+(prRain+melt-E)*dt/(3600*25);z[SO+c]=lf?Math.max(.05,Math.min(1,so)):1;
     if(j>0&&j<NY-1){const swabs=cs?.12*swin*(1-.35*cld):0,deep=cl01((cape-800)/2000);
      for(let l=0;l<4;l++){
-      const tLev=.5*(TKA[Math.min(4,NLEV-1-l)]+TKA[Math.max(0,NLEV-2-l)]);
+      const tLev=.5*(TKA[l]+TKA[l+1]); // top→bottom interfaces match TR[l]
       const trad=TR[l]-.28*(ala-42)-3*HEMI*Math.cos(2*Math.PI*(doy-18)/365)-6*cl01(l/3);
       let Hl=swabs*GR/(CPA*60000)-7e-5*(tLev-trad)*(1-.45*cld);
       if(l==3)Hl+=H*GR/(CPA*15000)*(1+.35*unstab*day);
@@ -271,7 +278,7 @@ function physics(S,dt){const p=S.p,z=S.z,x=S.x,t=S.time||0,doy=START_DOY+t/24,de
 
 function seed(pr){const S=mk(),P=S.p,W=[[[4,1.0e7,0],[5,.75e7,1],[6,.55e7,2.5]],[[4,.4e7,.5],[6,.35e7,2]],[[3,1.8e7,0],[5,.35e7,2]]][pr],AM=[1.15,1.08,1,.82,.65],PH=[.5,.3,0,-.2,-.4],BK=[1.1,1.05,1,.85,.7];
  for(let k=0;k<NLEV;k++)for(let j=0;j<NY;j++){const e=Math.exp(-(((ABS_LAT(j)-50)/12)**2));for(let i=0;i<NX;i++){let v=PJ[k][j];if(j>0&&j<NY-1)for(const[m,a,f]of W)v+=AM[k]*a*e*Math.cos(m*i*2*Math.PI/NX+f*HEMI+PH[k]);P[k*N+j*NX+i]=v}}
- if(pr==1)for(let k=0;k<NLEV;k++){const a=blob(HEMI*58,HEMI>0?340:160,1300,BK[k]*3.5e7*HEMI),b=blob(HEMI*38,HEMI>0?345:150,1200,-BK[k]*2.5e7*HEMI);for(let c=0;c<N;c++)P[k*N+c]+=a[c]+b[c]}
+ if(pr==1)for(let k=0;k<NLEV;k++){const a=blob(HEMI*58,HEMI>0?340:160,1300,BK[k]*3.5e7),b=blob(HEMI*38,HEMI>0?345:150,1200,-BK[k]*2.5e7);for(let c=0;c<N;c++)P[k*N+c]+=a[c]+b[c]}
  qfromp(P,S.z);diag(S);initSurf(S);physics(S,0);return S}
 function seedAnalysis(sample){const S=mk(),P=S.p,bytes=b=>{const raw=atob(b),u=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)u[i]=raw.charCodeAt(i);return u},
  dec32=b=>new Float32Array(bytes(b).buffer),dec64=b=>new Float64Array(bytes(b).buffer);
@@ -295,7 +302,7 @@ function out(w){const z=S.z,x=S.x;for(let c=0;c<N;c++){x[c]=z[5*N+c];x[N+c]=z[6*
 function handle(m){switch(m.t){
  case"ping":return[{},[]];
  case"setup":setupGrid(m.res,false,m.hemi);if(m.startDoy!=null)START_DOY=+m.startDoy;
-  if(m.land){LF.set(m.land);for(let c=0;c<N;c++){const lf=LF[c];let h=(m.elev&&m.elev[c]!=null)?m.elev[c]:ELEV0[c];if(!(m.elev&&m.elev[c]!=null)){if(lf<.25)h*=.08;else if(lf<.6)h*=.35+.65*lf}ELEV[c]=h;TOP[c]=F0/8000*h;if(m.sst&&m.sst[c]!=null){SSTC0[c]=m.sst[c];SSTC[c]=m.sst[c]}}
+  if(m.land){LF.set(m.land);for(let c=0;c<N;c++){const lf=LF[c];let h=(m.elev&&m.elev[c]!=null)?m.elev[c]:ELEV0[c];if(!(m.elev&&m.elev[c]!=null)){if(lf<.25)h*=.08;else if(lf<.6)h*=.35+.65*lf}ELEV[c]=h;TOP[c]=F0ABS/8000*h;if(m.sst&&m.sst[c]!=null){SSTC0[c]=m.sst[c];SSTC[c]=m.sst[c]}}
   for(let j=1;j<NY-1;j++)for(let i=0;i<NX;i++){const c=j*NX+i;OGX[c]=(ELEV[j*NX+XE[i]]-ELEV[j*NX+XW[i]])/(2*D);OGY[c]=(ELEV[c+NX]-ELEV[c-NX])/(2*D)}}S=null;return[{},[]];
  case"seed":S=seed(m.pr);S.time=m.time||0;return out();
  case"seedAnalysis":S=seedAnalysis(m.sample);S.time=m.time||0;return out();
@@ -382,10 +389,11 @@ function derive(S,key){let o=DVP[key];if(!o||o.n!==N){o={n:N};for(const k of KS)
    o.rain[c]=Ptot*6*(1-fs);o.snow[c]=Ptot*6*fs;o.pcv[c]=pcv*6;o.ts[c]=tsC;o.pw[c]=W0;o.wlo[c]=wlo;o.wmid[c]=wmid;o.sw[c]=x[4*N+c];
    o.snw[c]=x[6*N+c]||0;o.soil[c]=x[7*N+c]||0;
    o.cll[c]=cll*100;o.clm[c]=clm*100;o.clh[c]=clh*100;o.cl[c]=(1-(1-cll)*(1-clm)*(1-clh))*100;
-   // CAPE/CIN also drive convective rain in physics(); lightning remains a display diagnostic.
-   if(t2>3&&rh>.45)capeCalc(t2,Math.min(.95,.4+.6*rh));else{CAPEV=0;CINV=0}
+   // Same CAPE/CIN as physics() so the map matches convective triggering.
+   const rhm=Math.min(1.2,(wmid||W0*.4)/Math.max(pws(TKA[2]),1e-3));
+   capeCalc(t2,Math.min(.95,.35+.55*rh),rh,rhm);
    o.cape[c]=CAPEV;o.cinh[c]=CINV;o.lgt[c]=CAPEV>300?cl01((CAPEV-300)/2500)*cl01(cld*1.2)*100:0}}
-  const doy=START_DOY+(S.time||0)/24,seas=HEMI*Math.cos(2*Math.PI*(doy-35)/365),pl=Math.PI/180;
+  const doy=START_DOY+(S.time||0)/24,seas=-HEMI*Math.cos(2*Math.PI*(doy-35)/365),pl=Math.PI/180;
   for(let j=0;j<NY;j++){const la=LAT(j),ala=Math.abs(la),amp=4.2+2.2*Math.cos((ala-35)*pl);for(let i=0;i<NX;i++){const c=j*NX+i,lf=env.land[c];
    const sst=Math.max(-1.8,Math.min(32,env.sst[c]+amp*seas*(0.55+0.45*Math.cos(i*2*Math.PI/NX))));
    o.sst[c]=sst;const ice=(1-lf)*cl01((-1.2-sst)/1.2);
@@ -490,7 +498,7 @@ function extrema(S){const o=[],p=S.p2,st=Math.max(1,Math.round(NX/112)),nx=NX/st
   for(let dj=-3;dj<=3&&ok;dj++)for(let di=-3;di<=3;di++){const jj=(jc+dj)*st,b=p[jj*NX+((ic+di+nx)%nx)*st]-PJ[2][jj];if(a>0?b>a:b<a){ok=0;break}}
   if(ok)o.push([j,i,a])}return o}
 function marks(x,S,W,H){const v=VW[$("reg").value];x.font="bold 16px system-ui";x.textAlign="center";x.textBaseline="middle";x.lineWidth=3;
- for(const[j,i,a]of extrema(S)){const la=LAT(j),lo=i*360/NX;if(v.a!==undefined?(la<v.c||la>v.d):(90-la)/(90-v.p)>1)continue;
+ for(const[j,i,a]of extrema(S)){const la=LAT(j),lo=i*360/NX;if(v.a!==undefined?(la<v.c||la>v.d):(v.s?(-90-la)/(-90-v.p)>1:(90-la)/(90-v.p)>1))continue;
   const[px,py]=ll2xy(la,lo,W,H,v);if(px<0||px>W||py<0||py>H)continue;
   const ch=a>0?"H":"L";x.strokeStyle=a>0?"#c62828":"#1565c0";x.strokeText(ch,px,py);x.fillStyle="#fff";x.fillText(ch,px,py)}}
 let pk=null,RES=1,curRes=-1,curHemi=1,last=0,acc=0,ld=0,rt=0,rc=0,pumping=false,LOCAL=false,GPU=false,W0=null,W1=null;
