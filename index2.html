@@ -539,8 +539,15 @@ function gpuWorker(){
     try{res(syncGpuFromCpu(gpu.time||0))}catch(e){res({})}
     return;
    }
-   if(m.t==="seed"||m.t==="seedAnalysis"||m.t==="setz"||m.t==="edit"){
+   if(m.t==="seed"||m.t==="seedAnalysis"||m.t==="setz"){
     cpu(m); const d=syncGpuFromCpu(m.time||0); res(d); return;
+   }
+   if(m.t==="edit"){
+    // Apply the blob on the live GPU forecast (CPU helper is otherwise stale after stepN).
+    const t=m.time!=null?+m.time:(gpu.time||0);
+    cpu({t:"setz",z:gpu.getz(),time:t});
+    cpu(m);
+    const d=syncGpuFromCpu(t); res(d); return;
    }
    if(m.t==="getz"){res({z:gpu.getz()}); return}
    if(m.t==="step"){
@@ -597,7 +604,7 @@ async function init(pr){playing=false;$("pl").textContent="▶ Play";syncHemiMap
  setM(run,r);seeds=[0];steps=0;same=true;hist=[await snap()];idx=0;sync();dirty=1}
 async function unstable(){playing=false;$("pl").textContent="▶ Play";idx=hist.length-1;await load(hist[idx]);dirty=1;$("hv").textContent="The simulation became numerically unstable, so it was paused and restored to the last stable snapshot."}
 async function edit(blobs,Wt){cut();if(same){await ensureBase();const z=await getz(W0);setM(base,await W1.call({t:"setz",z,time:steps}));same=false}
- setM(run,await W0.call({t:"edit",blobs,W:Wt}));await commit();dirty=1}
+ setM(run,await W0.call({t:"edit",blobs,W:Wt,time:steps}));await commit();dirty=1}
 function histStride(){const sp=+$("sp").value;return sp>=384?24:sp>=96?12:6}
 function batchCap(){const sp=+$("sp").value;return Math.min(48,Math.max(6,sp/4|0))}
 async function batch(){if(!playing||acc<1)return;cut();
