@@ -3,28 +3,72 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Open-ended Weather Simulator</title>
 <style>
-:root{--bg:#eef1f4;--pn:#fff;--fg:#14202b;--mu:#5b6b7b;--ln:#d3dae1;--ac:#0b6bcb;--ac2:#c2410c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d131a;--pn:#151d27;--fg:#e4ebf2;--mu:#8a9aab;--ln:#263241;--ac:#5aa9f0;--ac2:#f0a35a}}
-:root[data-theme="dark"]{--bg:#0d131a;--pn:#151d27;--fg:#e4ebf2;--mu:#8a9aab;--ln:#263241;--ac:#5aa9f0;--ac2:#f0a35a}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
+:root{
+  --bg:#1e1e1e;--panel:#0c0c27;--panel2:#000012;--panel3:#1b1b42;--line:#22224a;--line2:#38386e;
+  --fg:#e8eef8;--mu:#8a93b0;--ac:#3aa7c9;--ac2:#e07a3a;--warn:#e0b35a;--radius:10px;
+  --top:52px;--rail:76px;--drawer:320px;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0}
 *{box-sizing:inherit}
-body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:1180px;margin:0 auto;padding:14px}
-h1{font-size:19px;margin:0}
-.sub{color:var(--mu);margin:2px 0 12px}
-.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:8px 10px;margin-bottom:8px}
-.bar label{color:var(--mu);display:flex;align-items:center;gap:5px}
-button,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--ln);border-radius:6px;padding:5px 10px;cursor:pointer}
+body{background:var(--bg);color:var(--fg);font:13.5px/1.4 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:var(--fg)}
+button{cursor:pointer}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
-button.on{background:var(--ac);border-color:var(--ac);color:#fff}
-button.go{border-color:var(--ac2);color:var(--ac2);font-weight:600}
-.maps{display:flex;gap:8px;flex-wrap:wrap}
-.m{flex:1 1 340px;min-width:0}
-.m b{display:block;margin:2px 0 3px}
-canvas{width:100%;display:block;border:1px solid var(--ln);border-radius:6px;background:#05080c;touch-action:none}
-#tl{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:8px;background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:8px 10px}
-#sl{flex:1 1 200px}
-.note{color:var(--mu);font-size:12.5px;margin-top:8px;max-width:90ch}
+
+/* ---- simulation sandbox (Weather3D-like) ---- */
+#simui{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);z-index:10}
+#simui.hidden{display:none}
+#top{height:var(--top);flex:none;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+#brand{font-weight:700;letter-spacing:.04em;font-size:14px;white-space:nowrap}
+#brand span{color:var(--ac);font-weight:600}
+#clock{display:flex;align-items:baseline;gap:8px;padding:4px 10px;background:var(--panel2);border-radius:6px;font-variant-numeric:tabular-nums}
+#clock #tm{font-weight:700;font-size:15px}
+#clock #info{color:var(--mu);font-size:12px}
+#runCtl{display:flex;align-items:center;gap:6px}
+.iconbtn,.seg button{border:0;background:var(--panel2);color:var(--mu);padding:6px 11px;border-radius:6px}
+.iconbtn:hover,.seg button:hover{color:var(--fg);background:var(--panel3)}
+.iconbtn.on,.seg button.on{background:var(--ac);color:#041018}
+.seg{display:inline-flex;background:var(--panel2);border-radius:6px;overflow:hidden}
+.seg button{border-radius:0}
+#chips{display:flex;flex-wrap:wrap;gap:6px;margin-left:4px;min-width:0;flex:1}
+.chip{background:var(--panel2);padding:3px 9px;color:var(--mu);font-size:12px;border-radius:999px;white-space:nowrap}
+.chip b{color:var(--fg);font-weight:600}
+#workspace{flex:1;min-height:0;display:flex;position:relative;min-width:0}
+#rail{background:transparent;padding:8px 0 8px 8px;display:flex;flex:none;width:var(--rail)}
+#tabs{background:var(--panel);border-radius:var(--radius);display:flex;flex-direction:column;gap:8px;padding:10px 6px;width:100%}
+#tabs button{border:0;background:transparent;color:var(--mu);padding:10px 6px;border-radius:8px;font-size:11px;line-height:1.2;text-align:center}
+#tabs button:hover{background:var(--panel3);color:var(--fg)}
+#tabs button.on{background:var(--panel3);color:#fff;box-shadow:inset 0 0 0 1px var(--line2)}
+#stage{position:relative;flex:1;min-width:0;min-height:0;margin:8px 8px 8px 8px;border-radius:var(--radius);overflow:hidden;background:var(--panel2);display:flex;flex-direction:column}
+#mapbox{flex:1;min-height:0;position:relative}
+#c1{position:absolute;inset:0;width:100%;height:100%;display:block;background:#05080c;touch-action:none;border:0;border-radius:0}
+#hud{position:absolute;left:10px;top:10px;z-index:2;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+#hv{pointer-events:none;background:rgba(12,12,39,.82);color:#fff;padding:6px 9px;border-radius:6px;font-size:12px;max-width:min(420px,70vw)}
+#ln{display:none}
+#cb{position:absolute;right:10px;bottom:54px;z-index:2;width:min(280px,46vw);background:rgba(12,12,39,.86);padding:7px 9px;border-radius:8px;pointer-events:none}
+#tl{position:absolute;left:10px;right:10px;bottom:10px;z-index:2;display:flex;gap:10px;align-items:center;background:rgba(12,12,39,.88);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+#sl{flex:1;accent-color:var(--ac)}
+#side{position:absolute;left:calc(var(--rail) + 8px);top:8px;bottom:8px;width:var(--drawer);background:var(--panel);border-radius:var(--radius);z-index:5;display:none;flex-direction:column;overflow:hidden;border:1px solid var(--line)}
+#side.on{display:flex}
+#side .thead{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);flex:none}
+#side .thead .ttl{font-weight:700;flex:1}
+#side .tclose{border:0;background:var(--panel2);color:var(--mu);padding:4px 9px;border-radius:6px}
+#side .body{flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:10px}
+#side .box{background:var(--panel2);padding:9px 10px;border-radius:8px;display:flex;flex-direction:column;gap:8px}
+#side .box h3{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu);font-weight:600}
+#side label{display:flex;flex-direction:column;gap:4px;color:var(--mu);font-size:12px}
+#side select,#side input[type=date],#side input[type=range]{width:100%;background:var(--panel3);border:0;border-radius:6px;padding:7px 8px;color:var(--fg)}
+#side .rowbtns{display:flex;flex-wrap:wrap;gap:6px}
+#side .rowbtns button{flex:1 1 auto;border:0;background:var(--panel3);color:var(--fg);padding:7px 9px;border-radius:6px}
+#side .rowbtns button.on{background:var(--ac);color:#041018}
+#side .rowbtns button.go{background:#c2410c;color:#fff}
+#side .hint{color:var(--mu);font-size:12px;line-height:1.4}
+#eng{color:var(--mu);font-size:12px}
+#c0,#mo,#vw,#rs,#ns{display:none!important}
+@media(max-width:900px){
+  :root{--rail:64px;--drawer:min(300px,86vw)}
+  #chips{display:none}
+}
 #setup{position:fixed;inset:0;z-index:40;background:linear-gradient(160deg,#0b1520 0%,#152433 45%,#1a2a28 100%);color:#e8eef4;display:flex;flex-direction:column;padding:12px 14px 16px;gap:10px}
 #setup.off{display:none}
 #setup h1{font-size:22px;margin:0;letter-spacing:.02em}
@@ -42,8 +86,6 @@ canvas{width:100%;display:block;border:1px solid var(--ln);border-radius:6px;bac
 #setup .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}
 #setup .go{background:#c2410c;border-color:#c2410c;color:#fff;font-weight:700;padding:8px 16px}
 #setup #ttInfo{font-size:12.5px;color:#b7c7d4;line-height:1.45}
-#simui.hidden{display:none}
-button#chgDom{margin-left:auto}
 </style></head><body>
 <section id="setup">
   <div>
@@ -71,43 +113,114 @@ button#chgDom{margin-left:auto}
     <div class="mapwrap"><canvas id="ttMap" aria-label="World map domain picker"></canvas></div>
   </div>
 </section>
-<main id="simui" class="hidden">
-<h1>Open-ended weather simulator</h1>
-<div class="sub">Edit the atmosphere, run it as long as you like, and make any moment the new start.</div>
-<div class="bar">
-<button id="pl">▶ Play</button>
-<span id="eng" style="color:var(--mu);font-size:12.5px">Engine: starting…</span>
-<label>Speed <select id="sp"><option>1<option>3<option selected>6<option>12<option>24<option>48<option>96<option>192<option>384<option>768</select> h/s</label>
-<label title="Solar heating with a day and night cycle, surface temperature and sensible heat"><input type="checkbox" id="sol" checked> Daylight heating</label>
-<label title="Column water, evaporation, condensation and latent heating"><input type="checkbox" id="moi" checked> Moisture &amp; heating</label>
-<label style="display:none">Hemisphere <select id="hemi"><option value="1" selected>Northern (0–80°N)<option value="-1">Southern (0–80°S)</select></label>
-<label>Start date <input id="sdate" type="date" value="2024-11-13" title="Controls season (solar / SST / snow guess)"></label>
-<label>Start <select id="pre"><option value="0">Waves on a jet<option value="1">Blocking high<option value="2">Deep trough<option value="a:analysis-2024-01-15-nh">Analysis 2024-01-15 NH<option value="a:analysis-2024-07-15-nh">Analysis 2024-07-15 NH<option value="a:analysis-2024-01-15-sh">Analysis 2024-01-15 SH<option value="a:analysis-2024-07-15-sh">Analysis 2024-07-15 SH</select></label>
-<label>Map <select id="reg"><option value="domain" selected>Domain<option value="outer">Outer hemisphere</option><optgroup label="Northern Hemisphere"><option value="hemi">Northern Hemisphere<option value="arc">Arctic (north of 45°N)</optgroup><optgroup label="Southern Hemisphere"><option value="hemiS">Southern Hemisphere<option value="ant">Antarctic fringe<option value="aus">Australia &amp; NZ<option value="samer">Southern South America<option value="saf">Southern Africa<option value="socr">Southern Ocean</optgroup><optgroup label="Europe"><option value="eur">Western Europe<option value="bri">British Isles<option value="med">Mediterranean<option value="sca">Scandinavia<option value="eu">Atlantic–Europe (wide)</optgroup><optgroup label="Americas"><option value="usa">Contiguous US<option value="usw">Western US &amp; Canada<option value="use">Eastern US &amp; Canada<option value="ala">Alaska &amp; NE Pacific<option value="na">North America (wide)<option value="nat">North Atlantic &amp; Greenland</optgroup><optgroup label="Asia and Pacific"><option value="jpn">China, Korea &amp; Japan<option value="sib">Siberia<option value="cas">Central Asia &amp; Middle East<option value="as">East Asia (wide)<option value="npac">North Pacific</optgroup></select></label>
-<label style="display:none">Resolution <select id="res"><option value="0">Low (56×19, ~470 km)<option value="1" selected>Medium (112×37, ~240 km)<option value="2">High (224×74, ~120 km)<option value="3">Very high (448×149, ~60 km)<option value="4">Ultra (672×223, ~40 km)<option value="5">Extreme (896×298, ~30 km)<option value="6">Ultrafine (1120×373, ~24 km)<option value="7">Hyper (1344×448, ~18 km)</select></label>
-<button type="button" id="chgDom" title="Return to domain picker">Change domain</button>
-<label>Layer <select id="lay"><optgroup label="Pressure and height"><option value="z4">250 hPa height<option value="z3">300 hPa height<option value="z2" selected>500 hPa height<option value="z1">700 hPa height<option value="z0">850 hPa height<option value="mslp">Sea-level pressure</optgroup><optgroup label="Temperature"><option value="t2">2 m<option value="t0">850 hPa<option value="t1">700 hPa<option value="t5">500 hPa<option value="t3">300 hPa<option value="t4">250 hPa</optgroup><optgroup label="Wind"><option value="w10">10 m<option value="w0">850 hPa<option value="w1">700 hPa<option value="w2">500 hPa<option value="w3">300 hPa<option value="w4">250 hPa</optgroup><optgroup label="Rain, snow, cloud"><option value="rain">Rain<option value="snow">Snow<option value="cl">Cloud, total<option value="cll">Cloud, low<option value="clm">Cloud, mid<option value="clh">Cloud, high</optgroup><optgroup label="Surface and moisture"><option value="ts">Surface temperature<option value="pw">Precipitable water<option value="wlo">Low-level water<option value="wmid">Mid-level water<option value="sw">Solar radiation at the surface<option value="pcv">Convective rain fraction<option value="snw">Snow pack (SWE)<option value="soil">Soil moisture</optgroup><optgroup label="Instability"><option value="cape">CAPE (drives convection)</option><option value="cinh">CINH (inhibits convection)</option><option value="lgt">Lightning probability</option></optgroup><optgroup label="Environment"><option value="elev">Terrain elevation</option><option value="land">Land fraction</option><option value="sst">Sea-surface temperature</option><option value="tsfc">Surface climate / skin</option></optgroup></select></label>
-<label>Opacity <input id="op" type="range" min="0" max="100" value="100"></label>
-<label>Palette <select id="pal"><option value="default" selected>Pivotal<option value="colorblind">Colorblind<option value="grayscale">Grayscale<option value="inverted">Inverted</select></label>
-<label>Show <select id="vw"><option value="2">Both<option value="1">Your run<option value="0">Original<option value="3">Difference</select></label>
+<div id="simui" class="hidden">
+  <div id="top">
+    <div id="brand">Open Weather <span>Simulator</span></div>
+    <div id="clock" title="Simulation clock"><span id="tm">—</span><span id="info"></span></div>
+    <div id="runCtl">
+      <button id="pl" class="iconbtn" title="Pause / resume (space)">▶ Play</button>
+      <div class="seg" id="speedSeg" title="Model hours per real second">
+        <button type="button" data-sp="3">3</button>
+        <button type="button" data-sp="6" class="on">6</button>
+        <button type="button" data-sp="24">24</button>
+        <button type="button" data-sp="96">96</button>
+        <button type="button" data-sp="384">384</button>
+        <button type="button" data-sp="768">max</button>
+      </div>
+      <select id="sp" hidden><option>1<option>3<option selected>6<option>12<option>24<option>48<option>96<option>192<option>384<option>768</select>
+      <button id="restart" class="iconbtn" title="Restart from the chosen start">⟲</button>
+    </div>
+    <div id="chips">
+      <span class="chip">layer <b id="chipLay">500 hPa</b></span>
+      <span class="chip">T 2 m <b id="chipT2">–</b></span>
+      <span class="chip">clouds <b id="chipCloud">–</b></span>
+      <span class="chip">rain <b id="chipRain">–</b></span>
+      <span class="chip" id="eng">Engine: starting…</span>
+    </div>
+    <button id="chgDom" class="iconbtn" title="Back to domain picker">Domain</button>
+    <button id="fs" class="iconbtn" title="Fullscreen">⛶</button>
+  </div>
+  <div id="workspace">
+    <nav id="rail"><div id="tabs">
+      <button type="button" data-tab="wx" class="on">Weather</button>
+      <button type="button" data-tab="layers">Layers</button>
+      <button type="button" data-tab="edit">Edit</button>
+      <button type="button" data-tab="set">Settings</button>
+    </div></nav>
+    <aside id="side">
+      <div class="thead"><span class="ttl" id="sideTitle">Weather</span><button type="button" class="tclose" id="sideClose" title="Close">×</button></div>
+      <div class="body">
+        <div class="panel" data-panel="wx">
+          <div class="box">
+            <h3>Now</h3>
+            <div class="hint" id="wxNow">Start the run, then edit the atmosphere on the map like a sandbox.</div>
+          </div>
+          <div class="box">
+            <h3>Physics</h3>
+            <label><span><input type="checkbox" id="sol" checked> Daylight heating</span></label>
+            <label><span><input type="checkbox" id="moi" checked> Moisture &amp; heating</span></label>
+          </div>
+          <div class="box">
+            <h3>Initial weather</h3>
+            <label>Start<select id="pre"><option value="0">Waves on a jet<option value="1">Blocking high<option value="2">Deep trough<option value="a:analysis-2024-01-15-nh">Analysis 2024-01-15 NH<option value="a:analysis-2024-07-15-nh">Analysis 2024-07-15 NH<option value="a:analysis-2024-01-15-sh">Analysis 2024-01-15 SH<option value="a:analysis-2024-07-15-sh">Analysis 2024-07-15 SH</select></label>
+            <div class="rowbtns"><button type="button" id="rollWx" class="go">New weather</button></div>
+          </div>
+        </div>
+        <div class="panel" data-panel="layers" hidden>
+          <div class="box">
+            <h3>Field</h3>
+            <label>Layer<select id="lay"><optgroup label="Pressure and height"><option value="z4">250 hPa height<option value="z3">300 hPa height<option value="z2" selected>500 hPa height<option value="z1">700 hPa height<option value="z0">850 hPa height<option value="mslp">Sea-level pressure</optgroup><optgroup label="Temperature"><option value="t2">2 m<option value="t0">850 hPa<option value="t1">700 hPa<option value="t5">500 hPa<option value="t3">300 hPa<option value="t4">250 hPa</optgroup><optgroup label="Wind"><option value="w10">10 m<option value="w0">850 hPa<option value="w1">700 hPa<option value="w2">500 hPa<option value="w3">300 hPa<option value="w4">250 hPa</optgroup><optgroup label="Rain, snow, cloud"><option value="rain">Rain<option value="snow">Snow<option value="cl">Cloud, total<option value="cll">Cloud, low<option value="clm">Cloud, mid<option value="clh">Cloud, high</optgroup><optgroup label="Surface and moisture"><option value="ts">Surface temperature<option value="pw">Precipitable water<option value="wlo">Low-level water<option value="wmid">Mid-level water<option value="sw">Solar radiation at the surface<option value="pcv">Convective rain fraction<option value="snw">Snow pack (SWE)<option value="soil">Soil moisture</optgroup><optgroup label="Instability"><option value="cape">CAPE<option value="cinh">CINH<option value="lgt">Lightning probability</optgroup><optgroup label="Environment"><option value="elev">Terrain elevation<option value="land">Land fraction<option value="sst">Sea-surface temperature<option value="tsfc">Surface climate / skin</optgroup></select></label>
+            <label>Opacity <input id="op" type="range" min="0" max="100" value="100"></label>
+            <label>Palette<select id="pal"><option value="default" selected>Pivotal<option value="colorblind">Colorblind<option value="grayscale">Grayscale<option value="inverted">Inverted</select></label>
+            <label>Map view<select id="reg"><option value="domain" selected>Domain<option value="outer">Outer hemisphere</option><optgroup label="Northern Hemisphere"><option value="hemi">Northern Hemisphere<option value="arc">Arctic</optgroup><optgroup label="Southern Hemisphere"><option value="hemiS">Southern Hemisphere<option value="ant">Antarctic fringe<option value="aus">Australia &amp; NZ<option value="samer">Southern South America<option value="saf">Southern Africa<option value="socr">Southern Ocean</optgroup><optgroup label="Named regions"><option value="eur">Western Europe<option value="bri">British Isles<option value="med">Mediterranean<option value="usa">Contiguous US<option value="na">North America<option value="jpn">East Asia<option value="npac">North Pacific</optgroup></select></label>
+          </div>
+        </div>
+        <div class="panel" data-panel="edit" hidden>
+          <div class="box">
+            <h3>Sandbox tools</h3>
+            <div class="hint">Pick a tool, then click the map. Scrub the timeline to branch from an earlier moment.</div>
+            <div class="rowbtns">
+              <button type="button" data-tool="warm">Warm</button>
+              <button type="button" data-tool="cool">Cool</button>
+              <button type="button" data-tool="low">Add low</button>
+              <button type="button" data-tool="high">Add high</button>
+              <button type="button" data-tool="move">Move L/H</button>
+            </div>
+            <label>Strength <input id="str" type="range" min="1" max="10" value="5"></label>
+          </div>
+        </div>
+        <div class="panel" data-panel="set" hidden>
+          <div class="box">
+            <h3>Run</h3>
+            <label style="display:none">Hemisphere <select id="hemi"><option value="1" selected>Northern<option value="-1">Southern</select></label>
+            <label>Start date <input id="sdate" type="date" value="2024-11-13"></label>
+            <label style="display:none">Resolution <select id="res"><option value="0">Low<option value="1" selected>Medium<option value="2">High<option value="3">Very high<option value="4">Ultra<option value="5">Extreme<option value="6">Ultrafine<option value="7">Hyper</select></label>
+            <div class="rowbtns">
+              <button type="button" id="sv">Save</button>
+              <button type="button" id="ld">Load</button>
+              <button type="button" id="chgDom2">Change domain</button>
+            </div>
+          </div>
+          <div class="box">
+            <h3>About</h3>
+            <div class="hint">Sandbox QG forecast on WebGL2. Domain + outer nesting, CAPE convection, moisture, and map edits — no dual “Original” track.</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+    <div id="stage">
+      <div id="mapbox">
+        <canvas id="c0" hidden></canvas>
+        <canvas id="c1" aria-label="Forecast map"></canvas>
+        <div id="hud"><div id="hv">Hover the map to read values.</div></div>
+        <div id="cb"></div>
+        <div id="tl"><input id="sl" type="range" min="0" max="0" value="0" aria-label="Timeline"><span id="ln" class="hint"></span></div>
+      </div>
+    </div>
+  </div>
+  <select id="vw" hidden><option value="1" selected>Sandbox</select>
+  <button id="rs" hidden></button><button id="ns" hidden></button>
 </div>
-<div class="bar"><b>Edit Your run</b>
-<button data-tool="warm">Warm</button><button data-tool="cool">Cool</button><button data-tool="low">Add low</button><button data-tool="high">Add high</button><button data-tool="move">Move L/H</button>
-<label>Strength <input id="str" type="range" min="1" max="10" value="5"></label>
-<button id="rs" title="Discard edits: Your run becomes the Original again">↺ Reset edits</button>
-<button id="ns" class="go" title="Original restarts from this moment too">★ Make this the new start</button>
-<button id="sv" title="Save current state to file">💾 Save</button>
-<button id="ld" title="Load state from file">📂 Load</button>
-<button id="fs" title="Toggle fullscreen mode">⛶ Fullscreen</button>
-</div>
-<div class="maps">
-<div class="m" id="mo"><b>Original</b><canvas id="c0"></canvas></div>
-<div class="m" id="mu"><b id="lb">Your run</b><canvas id="c1"></canvas></div>
-</div>
-<div id="cb" style="margin-top:8px"></div><div id="tl"><span id="tm"></span><input id="sl" type="range" min="0" max="0" value="0" aria-label="Timeline"><span id="info"></span></div>
-<div class="note" id="ln"></div><div class="note" id="hv">Hover a map to read values.</div>
-<div class="note">Pick Warm, Cool, Add low or Add high, then click Your run. For Move L/H, click a high or low, then click where it should go. Scrub the timeline back and edit to branch from that moment. Pick a domain on the world map (size, domain spacing, and outer hemisphere spacing), a start date for season, and a synthetic or baked analysis start. Five QG levels with daylight heating, two-layer moisture, CAPE/CIN-triggered convection, soft-capped orographic rain with a rain shadow, and a stability-dependent boundary layer for 10 m wind and surface fluxes. Lightning stays a display diagnostic. Terrain and coasts use Natural Earth–based packs. The forecast engine runs entirely on WebGL2 GPGPU (required). Synoptic behavior is tuned toward Weather3D-like midlatitude systems: longer-lived baroclinic waves, delayed condensation, land–sea contrast, and frontal/convective rain. Higher resolutions step one hour at a time; Ultra and above need a capable GPU.</div></div>
-</main>
 <script src="domain-plan.js"></script>
 <script src="gpu.js"></script>
 <script id="model" type="text/plain">
@@ -451,7 +564,13 @@ function syncDomainView(){
   if(DOMAIN.periodic)VW.domain={a:DOMAIN.lon-DOMAIN.lx/2/(111.2*Math.max(.25,Math.cos(DOMAIN.lat*Math.PI/180))),b:DOMAIN.lon+DOMAIN.lx/2/(111.2*Math.max(.25,Math.cos(DOMAIN.lat*Math.PI/180))),c:VW.domain.c,d:VW.domain.d};
   VW.outer=DOMAIN.hemi>0?{p:0}:{p:0,s:1}}
 }
-function size(){syncDomainView();const v=RV=VW[$("reg").value]||VW.domain;for(const id of["c0","c1"]){const c=$(id);c.width=420;c.height=v.a!==undefined?Math.round(Math.min(520,Math.max(220,420*(v.d-v.c)/(v.b-v.a)/Math.cos(((v.c+v.d)/2)*Math.PI/180)))):420}}
+function size(){syncDomainView();const v=RV=VW[$("reg").value]||VW.domain;const box=$("mapbox");
+ const W=Math.max(320, box?box.clientWidth:900), H=Math.max(240, box?box.clientHeight:600);
+ const c=$("c1"); if(!c)return; c.width=W;
+ if(v.a!==undefined){const aspect=(v.d-v.c)/Math.max(1e-6,(v.b-v.a))/Math.max(0.25,Math.cos(((v.c+v.d)/2)*Math.PI/180));
+  c.height=Math.max(200, Math.min(H, Math.round(W*aspect)));}
+ else c.height=H;
+ if($("c0")){$("c0").width=c.width;$("c0").height=c.height}}
 function doyFromInput(){const v=$("sdate").value;if(!v)return START_DOY;const d=new Date(v+"T12:00:00Z");return Math.floor((d-Date.UTC(d.getUTCFullYear(),0,0))/86400000)}
 function syncHemiMaps(){const sh=+$("hemi").value<0;const opts=[...$("reg").options];for(const o of opts){const g=o.parentElement&&o.parentElement.label||"";
  if(g.includes("Southern"))o.hidden=!sh;else if(g.includes("Northern")||g==="Europe"||g==="Americas"||g==="Asia and Pacific")o.hidden=sh}
@@ -608,7 +727,7 @@ run={};base={};
 const SRC=document.getElementById("model").textContent+"\n"+document.getElementById("wglue").textContent;
 function setEngine(msg, ok){
  const el=$("eng"); if(!el)return;
- el.textContent=msg; el.style.color=ok===false?"#b42318":"var(--mu)";
+ el.innerHTML=ok===false?('<b style="color:#f07178">'+msg+"</b>"):msg;
 }
 function f32(a){return a instanceof Float32Array?a:Float32Array.from(a)}
 function gpuWorker(){
@@ -689,7 +808,7 @@ async function setup(res,dom){await loadEnvAssets();
  if(plan){applyDomainGeom(plan);$("hemi").value=String(plan.hemi);START_DOY=doyFromInput();setupGrid(res,true,plan.hemi,plan)}
  else{const hemi=+$("hemi").value||1;START_DOY=doyFromInput();setupGrid(res,true,hemi,null)}
  const env=buildEnv(res),key=domKey(DOMAIN),need=!W0||key!==curDomKey;
- if(need){if(W1){W1.stop();W1=null}if(WOut){WOut.stop();WOut=null}if(!W0)W0=await mkW();
+ if(need){if(W1){W1.stop();W1=null}if(WOut){WOut.stop();WOut=null}if(!W0)W0=await mkW(); same=true;
   await W0.call({t:"setup",res,hemi:HEMI,domain:DOMAIN&&{...DOMAIN},startDoy:START_DOY,land:env.land,elev:env.elev,sst:env.sst});
   // Outer parent hemisphere at coarser spacing (Weather3D-like nest).
   if(DOMAIN&&!DOMAIN.fullHemi){WOut=await mkW();
@@ -731,14 +850,12 @@ async function applyNest(w){
  const blended=nestBlendZ(dz,oz); if(!blended)return;
  const d=await w.call({t:"setz",z:blended,time:steps}); return d}
 
-async function snap(){const[a,b]=await Promise.all([getz(W0),same?null:getz(W1)]);return{n:steps,r:Float32Array.from(a),b:b&&Float32Array.from(b)}}
+async function snap(){const a=await getz(W0);return{n:steps,r:Float32Array.from(a)}}
 function sync(){$("sl").max=hist.length-1;$("sl").value=idx}
 async function commit(){const s=await snap();if(hist.length&&hist[hist.length-1].n===steps)hist[hist.length-1]=s;else hist.push(s);idx=hist.length-1;sync()}
 function cut(){if(idx<hist.length-1){hist.length=idx+1;seeds=seeds.filter(s=>s<=steps)}}
-async function load(s){steps=s.n;
- if(s.b){await ensureBase();same=false;const[a,b]=await Promise.all([W0.call({t:"setz",z:s.r,time:s.n}),W1.call({t:"setz",z:s.b,time:s.n})]);setM(run,a);setM(base,b)}
- else{same=true;setM(run,await W0.call({t:"setz",z:s.r,time:s.n}))}}
-async function init(pr){playing=false;$("pl").textContent="▶ Play";syncHemiMaps();
+async function load(s){steps=s.n;same=true;setM(run,await W0.call({t:"setz",z:s.r,time:s.n}))}
+async function init(pr){playing=false;$("pl").textContent="▶ Play";if($("pl"))$("pl").classList.remove("on");syncHemiMaps();
  const rsel=DOMAIN?0:+$("res").value; // res ignored when DOMAIN sets NX/NY
  if(DOMAIN)$("hv").textContent="Building domain "+DOMAIN.NX+"×"+DOMAIN.NY+" @ ~"+DOMAIN.dxKm+" km (outer ~"+DOMAIN.outerDxKm+" km)…";
  else if(rsel>2)$("hv").textContent="Building "+SIZES[rsel][0]+"×"+SIZES[rsel][1]+" grid…";
@@ -749,11 +866,11 @@ async function init(pr){playing=false;$("pl").textContent="▶ Play";syncHemiMap
   if((sample.hemi==="nh"&&HEMI<0)||(sample.hemi==="sh"&&HEMI>0)){$("hemi").value=sample.hemi==="nh"?"1":"-1";await setup(+$("res").value)}
   r=await W0.call({t:"seedAnalysis",sample})}catch(e){console.warn(e);r=await W0.call({t:"seed",pr:0})}
  }else r=await W0.call({t:"seed",pr:+pre||0});
- setM(run,r);seeds=[0];steps=0;same=true;hist=[await snap()];idx=0;sync();dirty=1;
+ setM(run,r);seeds=[0];steps=0;same=true;hist=[await snap()];idx=0;sync();dirty=1;updateChips();
  if(WOut){try{await WOut.call({t:"seed",pr:typeof pr==="string"&&pr.startsWith("a:")?0:+pr||0})}catch(e){console.warn(e)}}
 }
-async function unstable(){playing=false;$("pl").textContent="▶ Play";idx=hist.length-1;await load(hist[idx]);dirty=1;$("hv").textContent="The simulation became numerically unstable, so it was paused and restored to the last stable snapshot."}
-async function edit(blobs,Wt){cut();if(same){await ensureBase();const z=await getz(W0);setM(base,await W1.call({t:"setz",z,time:steps}));same=false}
+async function unstable(){playing=false;$("pl").textContent="▶ Play";if($("pl"))$("pl").classList.remove("on");idx=hist.length-1;await load(hist[idx]);dirty=1;$("hv").textContent="The simulation became numerically unstable, so it was paused and restored to the last stable snapshot."}
+async function edit(blobs,Wt){cut();same=true;
  setM(run,await W0.call({t:"edit",blobs,W:Wt,time:steps}));await commit();dirty=1}
 function fineGrid(){return N>224*74||(DOMAIN&&DOMAIN.dxKm<=60)} // fine domains: keep the UI responsive
 function histStride(){const sp=+$("sp").value;if(fineGrid())return sp>=96?48:24;return sp>=384?24:sp>=96?12:6}
@@ -763,10 +880,10 @@ async function batch(){if(!playing||acc<1)return;cut();
  const n=Math.max(1,Math.min(Math.floor(acc),cap,room)),cfg={sol:$("sol").checked!==false,moi:$("moi").checked!==false,startDoy:START_DOY};
  if(fineGrid())$("hv").textContent="Integrating "+n+" h at "+NX+"×"+NY+"…";
  if(WOut){const o=await WOut.call({t:"step",n,cfg}); if(o&&o.bad){await unstable();return}}
- const r=await Promise.all(same?[W0.call({t:"step",n,cfg})]:[W0.call({t:"step",n,cfg}),W1.call({t:"step",n,cfg})]);
- if(r.some(x=>x.bad)){await unstable();return}
- setM(run,r[0]);if(!same)setM(base,r[1]);steps+=n;acc-=n;rc+=n;
- if(WOut&&DOMAIN&&!DOMAIN.fullHemi){const nd=await applyNest(W0); if(nd)setM(run,nd); if(!same){const nb=await applyNest(W1); if(nb)setM(base,nb)}}
+ const r=await W0.call({t:"step",n,cfg});
+ if(r.bad){await unstable();return}
+ setM(run,r);steps+=n;acc-=n;rc+=n;
+ if(WOut&&DOMAIN&&!DOMAIN.fullHemi){const nd=await applyNest(W0); if(nd)setM(run,nd)}
  if(steps%hs==0){hist.push(await snap());if(hist.length>HMAX)hist.shift();idx=hist.length-1;sync()}
  dirty=1; if(fineGrid()){render(); await new Promise(r=>setTimeout(r,0))}}
 function pump(){if(pumping||!playing||acc<1)return;pumping=true;exec(batch).then(()=>{pumping=false;pump()})}
@@ -776,41 +893,77 @@ function move(la,lo){const hv=$("hv");
  if(!pk){let b=null,bd=2000;for(const[j,i,a]of extrema(run)){const dx=(((lo-LON(i))%360+540)%360-180)*111.2*Math.cos(la*Math.PI/180),d=Math.hypot(dx,(la-LAT(j))*111.2);if(d<bd){bd=d;b=[LAT(j),LON(i),a]}}
   hv.textContent=b?"Picked a "+(b[2]>0?"high":"low")+". Click where it should move.":"No high or low within 2000 km of that click.";pk=b;return}
  const q=pk;pk=null;exec(()=>edit([[q[0],q[1],1200,-q[2]],[la,lo,1200,q[2]]],[1,1,1,1,1]));hv.textContent="Moved."}
-function cbar(){const ly=LY[$("lay").value],df=+$("vw").value==3,P=df?PH:applyPalette(ly.P,$("pal").value),lo=df?-ly.df:ly.lo,hi=df?ly.df:ly.hi;
- $("cb").innerHTML='<div style="height:12px;border-radius:3px;background:linear-gradient(90deg,'+P.map(c=>"rgb("+c+")").join(",")+')"></div><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mu)">'+[0,.25,.5,.75,1].map(t=>"<span>"+(lo+(hi-lo)*t).toFixed(hi-lo<5?1:0)+"</span>").join("")+"<span>"+ly.u+"</span></div>"}
+function cbar(){const ly=LY[$("lay").value],P=applyPalette(ly.P,$("pal").value),lo=ly.lo,hi=ly.hi;
+ $("cb").innerHTML='<div style="height:10px;border-radius:3px;background:linear-gradient(90deg,'+P.map(c=>"rgb("+c+")").join(",")+')"></div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--mu);margin-top:3px">'+[0,.5,1].map(t=>"<span>"+(lo+(hi-lo)*t).toFixed(hi-lo<5?1:0)+"</span>").join("")+"<span>"+ly.u+"</span></div>"}
 const fmt=n=>{const base=$("sdate").value||"2024-11-13";const d=new Date(base+"T00:00:00Z");d.setUTCHours(d.getUTCHours()+n);return d.toISOString().slice(0,13).replace("T"," ")+" UTC"};
-function render(){if(!run.p)return;RV=VW[$("reg").value];const m=+$("vw").value,B=same?run:base;$("mo").style.display=m==1||m==3?"none":"";$("mu").style.display=m==0?"none":"";
- if(m==0||m==2)draw($("c0"),B);if(m>0)draw($("c1"),run,m==3?B:undefined);$("lb").textContent=m==3?"Your run minus Original":"Your run";cbar();
- {const ly=LY[$("lay").value],env=["elev","land","sst","tsfc","snw","soil"].includes(ly.k);$("ln").textContent=(m==3?"Difference map. ":"")+ly.n+(ly.u?" ("+ly.u+")":"")+". "+(env?"Terrain / climate field that forces the forecast.":ly.k=="cape"?"Parcel CAPE used to trigger convective rain and deep heating.":ly.k=="cinh"?"Convective inhibition that reduces CAPE-triggered rain.":ly.k=="lgt"?"Display diagnostic from CAPE and cloud.":ly.k=="pcv"?"Share of total rain attributed to CAPE-triggered convection.":ly.k=="mslp"?"Isobars every 4 hPa.":"Height contours: "+(CZ[ly.k]?ly.n:"500 hPa")+", every "+(CZ[ly.k]||60)+" m.")}
+function updateChips(){
+ if(!run||!run.p)return;
+ const ly=LY[$("lay").value]; if($("chipLay"))$("chipLay").textContent=ly.n;
+ try{const V=derive(run,"chip"); const mid=Math.floor(N/2);
+  if($("chipT2"))$("chipT2").textContent=V.t2[mid].toFixed(1)+"°C";
+  if($("chipCloud"))$("chipCloud").textContent=V.cl[mid].toFixed(0)+"%";
+  if($("chipRain"))$("chipRain").textContent=V.rain[mid].toFixed(1)+" mm/6h";
+  if($("wxNow"))$("wxNow").textContent=fmt(steps)+" · "+ly.n+(playing?" · running":" · paused");
+ }catch(e){}}
+function render(){if(!run.p)return;RV=VW[$("reg").value]||VW.domain;
+ size(); draw($("c1"),run); cbar(); updateChips();
  const k=seeds.filter(s=>s<=steps).length,since=steps-seeds[k-1];
- $("tm").textContent=fmt(steps);$("info").textContent="Start "+k+" · +"+since+" h ("+(since/24).toFixed(1)+" d)"+(playing&&rate?" · "+rate.toFixed(1)+" h/s (WebGL)":"")}
+ $("tm").textContent=fmt(steps);$("info").textContent="+"+since+" h ("+(since/24).toFixed(1)+" d)"+(playing&&rate?" · "+rate.toFixed(1)+" h/s":"")}
 document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{tool=tool==b.dataset.tool?null:b.dataset.tool;pk=null;document.querySelectorAll("[data-tool]").forEach(x=>x.classList.toggle("on",x.dataset.tool==tool))});
 $("c1").onpointerdown=e=>{if(!tool||!run.p)return;const c=e.target,r=c.getBoundingClientRect();if(px2ll((e.clientX-r.left)/r.width*c.width,(e.clientY-r.top)/r.height*c.height,c.width,c.height))(tool=="move"?move:apply)(gla,glo)};
-$("pl").onclick=()=>{if(!GPU){setEngine("Engine: WebGL unavailable",false);return}playing=!playing;$("pl").textContent=playing?"❚❚ Pause":"▶ Play"};
-$("sl").oninput=e=>{playing=false;$("pl").textContent="▶ Play";const v=+e.target.value;exec(async()=>{idx=v;await load(hist[idx]);dirty=1})};
-$("ns").onclick=()=>exec(async()=>{cut();if(!seeds.includes(steps))seeds.push(steps);same=true;await commit();dirty=1});
-$("rs").onclick=()=>exec(async()=>{cut();if(!same){setM(run,await W0.call({t:"setz",z:await getz(W1),time:steps}));same=true}await commit();dirty=1});
+$("pl").onclick=()=>{if(!GPU){setEngine("Engine: WebGL unavailable",false);return}playing=!playing;$("pl").textContent=playing?"⏸ Pause":"▶ Play";$("pl").classList.toggle("on",playing)};
+$("sl").oninput=e=>{playing=false;$("pl").textContent="▶ Play";if($("pl"))$("pl").classList.remove("on");const v=+e.target.value;exec(async()=>{idx=v;await load(hist[idx]);dirty=1})};
+if($("ns"))$("ns").onclick=()=>{};
+if($("rs"))$("rs").onclick=()=>{};
 const enc=z=>{const u=new Uint8Array(Float32Array.from(z).buffer);let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
 const dec=t=>{const b=atob(t),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new Float32Array(u.buffer)};
-$("sv").onclick=()=>exec(async()=>{const a=await getz(W0),b=same?null:await getz(W1),data={format:3,steps,seeds,NX,NY,NLEV,hemi:HEMI,startDoy:START_DOY,sdate:$("sdate").value,run:enc(a),base:b&&enc(b)};
+$("sv").onclick=()=>exec(async()=>{const a=await getz(W0),data={format:3,steps,seeds,NX,NY,NLEV,hemi:HEMI,startDoy:START_DOY,sdate:$("sdate").value,domain:DOMAIN,run:enc(a)};
  const blob=new Blob([JSON.stringify(data)],{type:"application/json"}),el=document.createElement("a");el.href=URL.createObjectURL(blob);el.download=`weather-state-${new Date().toISOString().slice(0,19).replace(/:/g,"-")}.json`;el.click()});
 $("ld").onclick=()=>{const i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
  r.onload=ev=>{try{const d=JSON.parse(ev.target.result),ri=SIZES.findIndex(s=>s[0]===d.NX&&s[1]===d.NY);if(ri<0||d.NLEV!==NLEV){alert("This saved file uses a grid size this version does not offer.");return}
-  const zr=(d.format>=2)?dec(d.run):Float32Array.from(d.run.z),zb=(d.format>=2)?(d.base?dec(d.base):null):Float32Array.from(d.base.z);
+  const zr=(d.format>=2)?dec(d.run):Float32Array.from(d.run.z);
   if(zr.length<10*d.NX*d.NY&&d.format>=3){alert("This saved file uses an older state layout.");return}
-  exec(async()=>{playing=false;$("pl").textContent="▶ Play";$("res").value=ri;if(d.hemi){$("hemi").value=String(d.hemi)}if(d.sdate)$("sdate").value=d.sdate;if(d.startDoy)START_DOY=d.startDoy;
-   await setup(ri);RES=ri;let same2=!zb;if(zb){same2=true;for(let c=0;c<zr.length;c++)if(zr[c]!==zb[c]){same2=false;break}}
-   await load({n:d.steps,r:zr,b:same2?null:zb});seeds=d.seeds;hist=[await snap()];idx=0;sync();dirty=1})}catch(e){alert("Failed to load file: "+e.message)}};r.readAsText(f)};i.click()};
+  exec(async()=>{playing=false;$("pl").textContent="▶ Play";if($("pl"))$("pl").classList.remove("on");$("res").value=ri;if(d.hemi){$("hemi").value=String(d.hemi)}if(d.sdate)$("sdate").value=d.sdate;if(d.startDoy)START_DOY=d.startDoy;
+   if(d.domain){DOMAIN=d.domain;if(window.OWSSetDomain)OWSSetDomain(d.domain)}
+   await setup(DOMAIN?DOMAIN.outerRes:ri,DOMAIN);RES=curRes;
+   await load({n:d.steps,r:zr});seeds=d.seeds||[0];hist=[await snap()];idx=0;sync();dirty=1})}catch(e){alert("Failed to load file: "+e.message)}};r.readAsText(f)};i.click()};
 $("fs").onclick=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(e=>console.log(e));else document.exitFullscreen()};
 $("pre").onchange=()=>exec(()=>init($("pre").value));
 $("hemi").onchange=()=>exec(async()=>{syncHemiMaps();size();await init($("pre").value)});
-$("sdate").onchange=()=>exec(async()=>{START_DOY=doyFromInput();if(W0)await W0.call({t:"cfg",startDoy:START_DOY});if(W1)await W1.call({t:"cfg",startDoy:START_DOY});dirty=1});
+$("sdate").onchange=()=>exec(async()=>{START_DOY=doyFromInput();if(W0)await W0.call({t:"cfg",startDoy:START_DOY});if(WOut)await WOut.call({t:"cfg",startDoy:START_DOY});dirty=1});
 $("reg").onchange=()=>{size();dirty=1};
 $("res").onchange=()=>exec(()=>init($("pre").value));
-$("chgDom").onclick=()=>{playing=false;$("pl").textContent="▶ Play";curDomKey="";if(WOut){WOut.stop();WOut=null}$("setup").classList.remove("off");$("simui").classList.add("hidden")};
-$("lay").onchange=$("vw").onchange=$("op").oninput=$("pal").onchange=()=>{dirty=1};
+function backToDomain(){playing=false;$("pl").textContent="▶ Play";if($("pl"))$("pl").classList.remove("on");curDomKey="";if(WOut){WOut.stop();WOut=null}$("setup").classList.remove("off");$("simui").classList.add("hidden")}
+$("chgDom").onclick=backToDomain; if($("chgDom2"))$("chgDom2").onclick=backToDomain;
+$("lay").onchange=$("op").oninput=$("pal").onchange=()=>{dirty=1;updateChips()};
+// Speed segment
+document.querySelectorAll("#speedSeg [data-sp]").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("#speedSeg [data-sp]").forEach(x=>x.classList.toggle("on",x===b));
+  $("sp").value=b.dataset.sp;
+});
+// Left rail tabs
+const TAB_TITLES={wx:"Weather",layers:"Layers",edit:"Edit",set:"Settings"};
+function openTab(name){
+  const side=$("side"); const on=side.classList.contains("on")&&side.dataset.tab===name;
+  if(on){side.classList.remove("on");document.querySelectorAll("#tabs button").forEach(b=>b.classList.remove("on"));return}
+  side.classList.add("on"); side.dataset.tab=name; $("sideTitle").textContent=TAB_TITLES[name]||name;
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===name));
+  document.querySelectorAll("#side .panel").forEach(p=>{p.hidden=p.dataset.panel!==name});
+}
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>openTab(b.dataset.tab));
+$("sideClose").onclick=()=>{$("side").classList.remove("on");document.querySelectorAll("#tabs button").forEach(b=>b.classList.remove("on"))};
+$("restart").onclick=$("rollWx").onclick=()=>exec(()=>init($("pre").value));
+window.addEventListener("resize",()=>{size();dirty=1});
+document.addEventListener("keydown",e=>{
+  if($("setup")&&!$("setup").classList.contains("off"))return;
+  if(e.target&&(e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target.tagName==="TEXTAREA"))return;
+  if(e.code==="Space"){e.preventDefault();$("pl").click()}
+  if(e.key==="r"||e.key==="R")$("restart").click();
+  if(e.key==="Escape")$("sideClose").click();
+});
+
 function loop(t){const e=Math.min(100,t-last);last=t;
- if(playing){if(!GPU){playing=false;$("pl").textContent="▶ Play";return}acc=Math.min(96,acc+$("sp").value*e/1000);pump()}
+ if(playing){if(!GPU){playing=false;$("pl").textContent="▶ Play";if($("pl"))$("pl").classList.remove("on");return}acc=Math.min(96,acc+$("sp").value*e/1000);pump()}
  if(t-rt>1000){rate=rc*1000/(t-rt);rc=0;rt=t}
  if(dirty&&t-ld>(playing?(+$("sp").value>=96?200:120):30)){dirty=0;ld=t;render()}
  requestAnimationFrame(loop)}

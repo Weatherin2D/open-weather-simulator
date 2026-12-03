@@ -36,9 +36,9 @@ On launch, pick a rectangular domain on the world map (drag to move, corner hand
 ## Controls
 
 - **Domain picker**: area, size, domain Δx, outer Δx, start date
-- **Play / speed**: integrate the model (up to 768 h/s on GPU with larger step batches)
-- **Map**: Domain view, outer hemisphere, or named regions
-- **Warm / Cool / Add low / Add high / Move L/H**: edit *Your run*
+- **Sandbox UI** (Weather3D-like): top clock/speed bar, left tabs (Weather / Layers / Edit / Settings), full-bleed map
+- **Play / speed**: integrate the model; scrub the timeline to branch edits
+- **Edit tools**: Warm / Cool / Add low / Add high / Move L/H on the map
 - **Save / Load**: checkpoint JSON (`format: 3`)
 
 ## Rebuild data / smoke
