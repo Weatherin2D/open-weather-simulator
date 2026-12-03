@@ -59,7 +59,7 @@ canvas{width:100%;display:block;border:1px solid var(--ln);border-radius:6px;bac
 </div>
 <div id="cb" style="margin-top:8px"></div><div id="tl"><span id="tm"></span><input id="sl" type="range" min="0" max="0" value="0" aria-label="Timeline"><span id="info"></span></div>
 <div class="note" id="ln"></div><div class="note" id="hv">Hover a map to read values.</div>
-<div class="note">Pick Warm, Cool, Add low or Add high, then click Your run. For Move L/H, click a high or low, then click where it should go. Scrub the timeline back and edit to branch from that moment. Choose Northern or Southern Hemisphere (equator to 80°), a start date for season, and a synthetic or baked analysis start. Five QG levels with daylight heating, two-layer moisture, CAPE/CIN-triggered convection, soft-capped orographic rain with a rain shadow, and a stability-dependent boundary layer for 10 m wind and surface fluxes. Lightning stays a display diagnostic. Terrain and coasts use Natural Earth–based packs. The forecast engine runs entirely on WebGL2 GPGPU (required). Higher resolutions and fast play keep the same moist physics; Hyper needs a capable GPU and more memory.</div></div>
+<div class="note">Pick Warm, Cool, Add low or Add high, then click Your run. For Move L/H, click a high or low, then click where it should go. Scrub the timeline back and edit to branch from that moment. Choose Northern or Southern Hemisphere (equator to 80°), a start date for season, and a synthetic or baked analysis start. Five QG levels with daylight heating, two-layer moisture, CAPE/CIN-triggered convection, soft-capped orographic rain with a rain shadow, and a stability-dependent boundary layer for 10 m wind and surface fluxes. Lightning stays a display diagnostic. Terrain and coasts use Natural Earth–based packs. The forecast engine runs entirely on WebGL2 GPGPU (required). Higher resolutions keep the same moist physics and step one hour at a time so the UI stays responsive; Ultra and above need a capable GPU.</div></div>
 </main>
 <script src="gpu.js"></script>
 <script id="model" type="text/plain">
@@ -594,7 +594,7 @@ function cut(){if(idx<hist.length-1){hist.length=idx+1;seeds=seeds.filter(s=>s<=
 async function load(s){steps=s.n;
  if(s.b){await ensureBase();same=false;const[a,b]=await Promise.all([W0.call({t:"setz",z:s.r,time:s.n}),W1.call({t:"setz",z:s.b,time:s.n})]);setM(run,a);setM(base,b)}
  else{same=true;setM(run,await W0.call({t:"setz",z:s.r,time:s.n}))}}
-async function init(pr){playing=false;$("pl").textContent="▶ Play";syncHemiMaps();await setup(+$("res").value);RES=curRes;
+async function init(pr){playing=false;$("pl").textContent="▶ Play";syncHemiMaps();const rsel=+$("res").value;if(rsel>2)$("hv").textContent="Building "+SIZES[rsel][0]+"×"+SIZES[rsel][1]+" grid…";await setup(rsel);RES=curRes;
  let r;const pre=$("pre").value;
  if(typeof pre==="string"&&pre.startsWith("a:")){const id=pre.slice(2);try{const sample=await fetch("data/samples/"+id+".json").then(x=>x.json());
   if(sample.startDoy){START_DOY=sample.startDoy;const y=sample.date?sample.date:"2024-01-01";$("sdate").value=y;await W0.call({t:"cfg",startDoy:START_DOY})}
@@ -605,15 +605,18 @@ async function init(pr){playing=false;$("pl").textContent="▶ Play";syncHemiMap
 async function unstable(){playing=false;$("pl").textContent="▶ Play";idx=hist.length-1;await load(hist[idx]);dirty=1;$("hv").textContent="The simulation became numerically unstable, so it was paused and restored to the last stable snapshot."}
 async function edit(blobs,Wt){cut();if(same){await ensureBase();const z=await getz(W0);setM(base,await W1.call({t:"setz",z,time:steps}));same=false}
  setM(run,await W0.call({t:"edit",blobs,W:Wt,time:steps}));await commit();dirty=1}
-function histStride(){const sp=+$("sp").value;return sp>=384?24:sp>=96?12:6}
-function batchCap(){const sp=+$("sp").value;return Math.min(48,Math.max(6,sp/4|0))}
+function fineGrid(){return N>224*74} // above High: keep the UI responsive
+function histStride(){const sp=+$("sp").value;if(fineGrid())return sp>=96?48:24;return sp>=384?24:sp>=96?12:6}
+function batchCap(){const sp=+$("sp").value;if(fineGrid())return 1;return Math.min(48,Math.max(6,sp/4|0))}
 async function batch(){if(!playing||acc<1)return;cut();
  const hs=histStride(),cap=batchCap(),rem=steps%hs,room=rem===0?hs:hs-rem;
  const n=Math.max(1,Math.min(Math.floor(acc),cap,room)),cfg={sol:$("sol").checked!==false,moi:$("moi").checked!==false,startDoy:START_DOY};
+ if(fineGrid())$("hv").textContent="Integrating "+n+" h at "+NX+"×"+NY+"…";
  const r=await Promise.all(same?[W0.call({t:"step",n,cfg})]:[W0.call({t:"step",n,cfg}),W1.call({t:"step",n,cfg})]);
  if(r.some(x=>x.bad)){await unstable();return}
  setM(run,r[0]);if(!same)setM(base,r[1]);steps+=n;acc-=n;rc+=n;
- if(steps%hs==0){hist.push(await snap());if(hist.length>HMAX)hist.shift();idx=hist.length-1;sync()}dirty=1}
+ if(steps%hs==0){hist.push(await snap());if(hist.length>HMAX)hist.shift();idx=hist.length-1;sync()}
+ dirty=1; if(fineGrid()){render(); await new Promise(r=>setTimeout(r,0))}}
 function pump(){if(pumping||!playing||acc<1)return;pumping=true;exec(batch).then(()=>{pumping=false;pump()})}
 function apply(la,lo){const s=+$("str").value,warm=tool=="warm"||tool=="cool",sg=(tool=="warm"||tool=="high")?1:-1;
  exec(()=>edit([[la,lo,warm?800:1000,sg*(warm?s*1.6*KA:s*3e6)]],warm?[1,1,1,.6,.2]:[1,1,1,.9,.8]))}

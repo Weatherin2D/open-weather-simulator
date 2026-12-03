@@ -18,6 +18,7 @@ Then visit `http://127.0.0.1:8765`.
 - Five coupled levels: 850, 700, 500, 300, and 250 hPa
 - Stabilized QG core: hyperviscosity, Rayleigh damping, equatorial/polar sponges, CFL-aware substepping
 - Above High resolution, harmonic/biharmonic viscosity scale with grid spacing so finer runs stay numerically stable
+- Grids finer than High integrate one model hour at a time with packed GPU readbacks so the page stays responsive
 - Synthetic starts plus baked analysis samples under `data/samples/`
 - Two-layer moisture with emergent condensation–heating
 - CAPE/CIN-triggered convection (deep heating profile when CAPE is large)

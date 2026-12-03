@@ -726,6 +726,73 @@ void main(){ float r=texelFetch(uSrc,ivec2(gl_FragCoord.xy),0).r; o=vec4(r,0,0,1
     for (let i = 0; i < m.N; i++) out[i] = this._readBuf[i * 4];
   };
 
+  GpuModel.prototype._ensureReadTargets = function () {
+    const { gl } = shared();
+    const m = this.meta;
+    if (!this._readTex) {
+      this._readTex = tex2DRGBA(gl, m.NX, m.NY, null);
+      this._readBuf = new Float32Array(m.NX * m.NY * 4);
+    }
+  };
+
+  // Pack up to 4 array layers into RGBA and read once (big win at high res).
+  GpuModel.prototype._readLayers4 = function (texArr, layers, outs) {
+    const { gl, fbo } = shared();
+    const m = this.meta;
+    this._ensureReadTargets();
+    const pack4 =
+      this._pack4Prog ||
+      (this._pack4Prog = program(
+        gl,
+        `#version 300 es
+precision highp float; precision highp sampler2DArray;
+in vec2 vUv; out vec4 o;
+uniform sampler2DArray uSrc; uniform ivec4 uLayers;
+void main(){
+  ivec2 p=ivec2(gl_FragCoord.xy);
+  float r=uLayers.x>=0?texelFetch(uSrc,ivec3(p,uLayers.x),0).r:0.;
+  float g=uLayers.y>=0?texelFetch(uSrc,ivec3(p,uLayers.y),0).r:0.;
+  float b=uLayers.z>=0?texelFetch(uSrc,ivec3(p,uLayers.z),0).r:0.;
+  float a=uLayers.w>=0?texelFetch(uSrc,ivec3(p,uLayers.w),0).r:0.;
+  o=vec4(r,g,b,a);
+}`
+      ));
+    const L = [-1, -1, -1, -1];
+    for (let i = 0; i < layers.length && i < 4; i++) L[i] = layers[i];
+    gl.useProgram(pack4);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, texArr);
+    gl.uniform1i(U(gl, pack4, "uSrc"), 0);
+    gl.uniform4i(U(gl, pack4, "uLayers"), L[0], L[1], L[2], L[3]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this._readTex, 0);
+    gl.viewport(0, 0, m.NX, m.NY);
+    gl.bindVertexArray(shared().vao);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.readPixels(0, 0, m.NX, m.NY, gl.RGBA, gl.FLOAT, this._readBuf);
+    const n = m.N;
+    for (let i = 0; i < n; i++) {
+      const o = i * 4;
+      if (outs[0]) outs[0][i] = this._readBuf[o];
+      if (outs[1]) outs[1][i] = this._readBuf[o + 1];
+      if (outs[2]) outs[2][i] = this._readBuf[o + 2];
+      if (outs[3]) outs[3][i] = this._readBuf[o + 3];
+    }
+  };
+
+  GpuModel.prototype._readArrayAll = function (texArr, depth, dst) {
+    const N = this.meta.N;
+    for (let base = 0; base < depth; base += 4) {
+      const layers = [];
+      const outs = [];
+      for (let k = 0; k < 4 && base + k < depth; k++) {
+        layers.push(base + k);
+        outs.push(dst.subarray((base + k) * N, (base + k + 1) * N));
+      }
+      this._readLayers4(texArr, layers, outs);
+    }
+  };
+
   GpuModel.prototype.setup = function (opts) {
     // opts from host after setupGrid: need NX,NY,D,HEMI,OMM,RTM,WN,VI,VV,MU,CC,QR,TOP,LF,SSTC0,OGX,OGY, constants
     const ctx = shared();
@@ -1235,43 +1302,45 @@ void main(){ float r=texelFetch(uSrc,ivec2(gl_FragCoord.xy),0).r; o=vec4(r,0,0,1
 
   GpuModel.prototype._pullDiag = function () {
     if (!this._diagReady) this.physics(0, { needDiag: true });
-    const N = this.meta.N;
-    for (let d = 0; d < 10; d++) this._readLayer(this.gpu.x, d, this.cpu.x.subarray(d * N, (d + 1) * N));
+    this._readArrayAll(this.gpu.x, 10, this.cpu.x);
     this._diagReady = false;
+  };
+
+  GpuModel.prototype._handoffCpu = function () {
+    const N = this.meta.N;
+    const out = { p: this.cpu.p, q: this.cpu.q, x: this.cpu.x, z: this.cpu.z, time: this.time };
+    this.cpu = {
+      z: new Float32Array(10 * N),
+      p: new Float32Array(5 * N),
+      q: new Float32Array(N),
+      x: new Float32Array(10 * N),
+    };
+    return out;
   };
 
   GpuModel.prototype.downloadLight = function () {
     const N = this.meta.N;
-    for (let k = 0; k < 5; k++) this._readLayer(this.gpu.p, k, this.cpu.p.subarray(k * N, (k + 1) * N));
+    this._readArrayAll(this.gpu.p, 5, this.cpu.p);
     this._read2D(this.gpu.q, this.cpu.q);
     this._pullDiag();
-    return {
-      p: this.cpu.p.slice(),
-      q: this.cpu.q.slice(),
-      x: this.cpu.x.slice(),
-      time: this.time,
-    };
+    const o = this._handoffCpu();
+    return { p: o.p, q: o.q, x: o.x, time: o.time };
   };
 
   GpuModel.prototype.download = function () {
-    const N = this.meta.N;
-    for (let k = 0; k < 10; k++) this._readLayer(this.gpu.z, k, this.cpu.z.subarray(k * N, (k + 1) * N));
-    for (let k = 0; k < 5; k++) this._readLayer(this.gpu.p, k, this.cpu.p.subarray(k * N, (k + 1) * N));
+    this._readArrayAll(this.gpu.z, 10, this.cpu.z);
+    this._readArrayAll(this.gpu.p, 5, this.cpu.p);
     this._read2D(this.gpu.q, this.cpu.q);
     this._pullDiag();
-    return {
-      p: this.cpu.p.slice(),
-      q: this.cpu.q.slice(),
-      x: this.cpu.x.slice(),
-      z: this.cpu.z.slice(),
-      time: this.time,
-    };
+    const o = this._handoffCpu();
+    return { p: o.p, q: o.q, x: o.x, z: o.z, time: o.time };
   };
 
   GpuModel.prototype.getz = function () {
-    const N = this.meta.N;
-    for (let k = 0; k < 10; k++) this._readLayer(this.gpu.z, k, this.cpu.z.subarray(k * N, (k + 1) * N));
-    return this.cpu.z.slice();
+    this._readArrayAll(this.gpu.z, 10, this.cpu.z);
+    const z = this.cpu.z;
+    this.cpu.z = new Float32Array(10 * this.meta.N);
+    return z;
   };
 
   global.OWSGpu = {
