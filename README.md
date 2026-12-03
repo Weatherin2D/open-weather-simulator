@@ -44,4 +44,4 @@ node scripts/smoke.mjs
 
 ## Notes
 
-Forecast steps run on the GPU through a WebGL2 float-texture backend (`gpu.js`), with CPU workers as fallback when WebGL2 float render targets are unavailable. QG midlatitude dynamics with an equatorial sponge (QG is not valid on the equator). `index2.html` mirrors `index.html`. Teaching/prototype model, not operational NWP.
+Forecast steps run only on a WebGL2 float-texture GPGPU backend (`gpu.js`). A small CPU helper still builds initial conditions and edits, then uploads them; there is no CPU forecast fallback. QG midlatitude dynamics with an equatorial sponge (QG is not valid on the equator). `index2.html` mirrors `index.html`. Teaching/prototype model, not operational NWP.

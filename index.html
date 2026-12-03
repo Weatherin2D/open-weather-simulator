@@ -30,6 +30,7 @@ canvas{width:100%;display:block;border:1px solid var(--ln);border-radius:6px;bac
 <div class="sub">Edit the atmosphere, run it as long as you like, and make any moment the new start.</div>
 <div class="bar">
 <button id="pl">▶ Play</button>
+<span id="eng" style="color:var(--mu);font-size:12.5px">Engine: starting…</span>
 <label>Speed <select id="sp"><option>1<option>3<option selected>6<option>12<option>24<option>48<option>96<option>192<option>384<option>768</select> h/s</label>
 <label title="Solar heating with a day and night cycle, surface temperature and sensible heat"><input type="checkbox" id="sol" checked> Daylight heating</label>
 <label title="Column water, evaporation, condensation and latent heating"><input type="checkbox" id="moi" checked> Moisture &amp; heating</label>
@@ -58,7 +59,7 @@ canvas{width:100%;display:block;border:1px solid var(--ln);border-radius:6px;bac
 </div>
 <div id="cb" style="margin-top:8px"></div><div id="tl"><span id="tm"></span><input id="sl" type="range" min="0" max="0" value="0" aria-label="Timeline"><span id="info"></span></div>
 <div class="note" id="ln"></div><div class="note" id="hv">Hover a map to read values.</div>
-<div class="note">Pick Warm, Cool, Add low or Add high, then click Your run. For Move L/H, click a high or low, then click where it should go. Scrub the timeline back and edit to branch from that moment. Choose Northern or Southern Hemisphere (equator to 80°), a start date for season, and a synthetic or baked analysis start. Five QG levels with daylight heating, two-layer moisture, CAPE/CIN-triggered convection, soft-capped orographic rain with a rain shadow, and a stability-dependent boundary layer for 10 m wind and surface fluxes. Lightning stays a display diagnostic. Terrain and coasts use Natural Earth–based packs. Dynamics and physics step on the GPU via WebGL2 (CPU workers are the fallback). Higher resolutions and fast play keep the same moist physics; Hyper needs a capable GPU and more memory.</div></div>
+<div class="note">Pick Warm, Cool, Add low or Add high, then click Your run. For Move L/H, click a high or low, then click where it should go. Scrub the timeline back and edit to branch from that moment. Choose Northern or Southern Hemisphere (equator to 80°), a start date for season, and a synthetic or baked analysis start. Five QG levels with daylight heating, two-layer moisture, CAPE/CIN-triggered convection, soft-capped orographic rain with a rain shadow, and a stability-dependent boundary layer for 10 m wind and surface fluxes. Lightning stays a display diagnostic. Terrain and coasts use Natural Earth–based packs. The forecast engine runs entirely on WebGL2 GPGPU (required). Higher resolutions and fast play keep the same moist physics; Hyper needs a capable GPU and more memory.</div></div>
 </main>
 <script src="gpu.js"></script>
 <script id="model" type="text/plain">
@@ -494,22 +495,26 @@ function marks(x,S,W,H){const v=VW[$("reg").value];x.font="bold 16px system-ui";
   const ch=a>0?"H":"L";x.strokeStyle=a>0?"#c62828":"#1565c0";x.strokeText(ch,px,py);x.fillStyle="#fff";x.fillText(ch,px,py)}}
 let pk=null,RES=1,curRes=-1,curHemi=1,last=0,acc=0,ld=0,rt=0,rc=0,pumping=false,LOCAL=false,GPU=false,W0=null,W1=null;
 run={};base={};
-// ---- compute backends: WebGL2 GPGPU first, then Web Workers, then main-thread CPU.
+// ---- WebGL2 GPGPU forecast engine (required). CPU helper only seeds / edits / gridmeta, then uploads.
 const SRC=document.getElementById("model").textContent+"\n"+document.getElementById("wglue").textContent;
-function realWorker(){const bl=new Blob([SRC+"\nonmessage=e=>{const[r,t]=handle(e.data);r.id=e.data.id;postMessage(r,t)}"],{type:"text/javascript"}),w=new Worker(URL.createObjectURL(bl)),pend={};let id=0;
- w.onmessage=e=>{const f=pend[e.data.id];delete pend[e.data.id];if(f)f(e.data)};
- return{call(m){return new Promise((res,rej)=>{m.id=++id;pend[id]=res;w.onerror=ev=>rej(new Error(ev.message||"worker error"));w.postMessage(m)})},stop(){w.terminate()},kind:"worker"}}
-function localWorker(){const h=new Function(SRC+";return handle;")();return{call(m){return new Promise(res=>setTimeout(()=>{res(h(m)[0])},0))},stop(){},kind:"cpu"}}
+function setEngine(msg, ok){
+ const el=$("eng"); if(!el)return;
+ el.textContent=msg; el.style.color=ok===false?"#b42318":"var(--mu)";
+}
 function f32(a){return a instanceof Float32Array?a:Float32Array.from(a)}
 function gpuWorker(){
- if(!(typeof OWSGpu!=="undefined"&&OWSGpu.available&&OWSGpu.available()))return null;
- let gpu=null; try{gpu=new OWSGpu.GpuModel(); if(!gpu.ok)return null;}catch(e){console.warn(e);return null}
+ if(!(typeof OWSGpu!=="undefined"&&OWSGpu.available&&OWSGpu.available())){
+  const why=(OWSGpu&&OWSGpu.lastError&&OWSGpu.lastError())||"WebGL2 float GPGPU unavailable";
+  throw new Error(why);
+ }
+ let gpu=null; try{gpu=new OWSGpu.GpuModel(); if(!gpu.ok)throw new Error((OWSGpu.lastError&&OWSGpu.lastError())||"GpuModel failed")}catch(e){throw e}
+ // CPU handle is bootstrap only: initial conditions and edits. Forecast hours stay on the GPU.
  const cpu=new Function(SRC+";return handle;")();
  const syncGpuFromCpu=t=>{
   const r=cpu({t:"cfg"})[0];
   const z=cpu({t:"getz"})[0].z;
   gpu.uploadState(f32(z), f32(r.p), t||0); gpu.time=t||0; gpu.physics(0);
-  return gpu.download();
+  return gpu.downloadLight();
  };
  return{kind:"webgl",stop(){},call(m){return new Promise(res=>{
   try{
@@ -530,22 +535,32 @@ function gpuWorker(){
    if(m.t==="getz"){res({z:gpu.getz()}); return}
    if(m.t==="step"){
     if(m.cfg){gpu.cfg={sol:m.cfg.sol!==false,moi:m.cfg.moi!==false}; if(m.cfg.startDoy!=null){gpu.meta.startDoy=+m.cfg.startDoy; cpu({t:"cfg",startDoy:m.cfg.startDoy})}}
-    // Keep state on the GPU across the batch; only pull display fields once.
     gpu.stepN(m.n|0);
     const d=gpu.downloadLight();
     const mid=d.p[2*N+(N>>1)], qx=d.x[N+(N>>1)], ts=d.x[N>>1];
     if(!Number.isFinite(mid+qx+ts+d.p[N>>1]+d.q[N>>1])){res({bad:1});return}
     res(d); return;
    }
-   res(cpu(m)[0]);
+   // Unknown ops: never run a CPU forecast path.
+   res({bad:1,error:"unsupported op on WebGL engine: "+m.t});
   }catch(e){console.error(e); res({bad:1,error:String(e.message||e)})}
  })}}
 }
 async function mkW(){
- try{const g=gpuWorker(); if(g){await g.call({t:"ping"}); GPU=true; LOCAL=false; return g}}catch(e){console.warn("WebGL backend unavailable:",e); GPU=false}
- let w=null; if(typeof navigator!="undefined"&&navigator.hardwareConcurrency<2)LOCAL=true;
- if(!LOCAL){try{w=realWorker();await Promise.race([w.call({t:"ping"}),new Promise((_,r)=>setTimeout(()=>r(new Error("timeout")),3000))])}catch(e){console.warn("Workers unavailable, using one thread:",e);LOCAL=true;w=null}}
- return w||localWorker()
+ try{
+  const g=gpuWorker();
+  await g.call({t:"ping"});
+  GPU=true; LOCAL=false;
+  setEngine("Engine: WebGL2", true);
+  return g;
+ }catch(e){
+  GPU=false;
+  const msg=String(e&&e.message||e);
+  setEngine("Engine: WebGL unavailable", false);
+  $("pl").disabled=true; playing=false; $("pl").textContent="▶ Play";
+  $("hv").textContent="This simulator needs WebGL2 with float render targets. "+msg;
+  throw new Error("WebGL2 required: "+msg);
+ }
 }
 let chain=Promise.resolve();
 const exec=fn=>chain=chain.then(fn).catch(e=>{console.error(e);$("hv").textContent="Error: "+e.message});
@@ -574,7 +589,7 @@ async function unstable(){playing=false;$("pl").textContent="▶ Play";idx=hist.
 async function edit(blobs,Wt){cut();if(same){await ensureBase();const z=await getz(W0);setM(base,await W1.call({t:"setz",z,time:steps}));same=false}
  setM(run,await W0.call({t:"edit",blobs,W:Wt}));await commit();dirty=1}
 function histStride(){const sp=+$("sp").value;return sp>=384?24:sp>=96?12:6}
-function batchCap(){const sp=+$("sp").value;return GPU?Math.min(48,Math.max(6,sp/4|0)):6}
+function batchCap(){const sp=+$("sp").value;return Math.min(48,Math.max(6,sp/4|0))}
 async function batch(){if(!playing||acc<1)return;cut();
  const hs=histStride(),cap=batchCap(),rem=steps%hs,room=rem===0?hs:hs-rem;
  const n=Math.max(1,Math.min(Math.floor(acc),cap,room)),cfg={sol:$("sol").checked!==false,moi:$("moi").checked!==false,startDoy:START_DOY};
@@ -596,10 +611,10 @@ function render(){if(!run.p)return;RV=VW[$("reg").value];const m=+$("vw").value,
  if(m==0||m==2)draw($("c0"),B);if(m>0)draw($("c1"),run,m==3?B:undefined);$("lb").textContent=m==3?"Your run minus Original":"Your run";cbar();
  {const ly=LY[$("lay").value],env=["elev","land","sst","tsfc","snw","soil"].includes(ly.k);$("ln").textContent=(m==3?"Difference map. ":"")+ly.n+(ly.u?" ("+ly.u+")":"")+". "+(env?"Terrain / climate field that forces the forecast.":ly.k=="cape"?"Parcel CAPE used to trigger convective rain and deep heating.":ly.k=="cinh"?"Convective inhibition that reduces CAPE-triggered rain.":ly.k=="lgt"?"Display diagnostic from CAPE and cloud.":ly.k=="pcv"?"Share of total rain attributed to CAPE-triggered convection.":ly.k=="mslp"?"Isobars every 4 hPa.":"Height contours: "+(CZ[ly.k]?ly.n:"500 hPa")+", every "+(CZ[ly.k]||60)+" m.")}
  const k=seeds.filter(s=>s<=steps).length,since=steps-seeds[k-1];
- $("tm").textContent=fmt(steps);$("info").textContent="Start "+k+" · +"+since+" h ("+(since/24).toFixed(1)+" d)"+(playing&&rate?" · "+rate.toFixed(1)+" h/s"+(GPU?" (WebGL)":LOCAL?" (one thread)":same?"":" (2 threads)"):"")}
+ $("tm").textContent=fmt(steps);$("info").textContent="Start "+k+" · +"+since+" h ("+(since/24).toFixed(1)+" d)"+(playing&&rate?" · "+rate.toFixed(1)+" h/s (WebGL)":"")}
 document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{tool=tool==b.dataset.tool?null:b.dataset.tool;pk=null;document.querySelectorAll("[data-tool]").forEach(x=>x.classList.toggle("on",x.dataset.tool==tool))});
 $("c1").onpointerdown=e=>{if(!tool||!run.p)return;const c=e.target,r=c.getBoundingClientRect();if(px2ll((e.clientX-r.left)/r.width*c.width,(e.clientY-r.top)/r.height*c.height,c.width,c.height))(tool=="move"?move:apply)(gla,glo)};
-$("pl").onclick=()=>{playing=!playing;$("pl").textContent=playing?"❚❚ Pause":"▶ Play"};
+$("pl").onclick=()=>{if(!GPU){setEngine("Engine: WebGL unavailable",false);return}playing=!playing;$("pl").textContent=playing?"❚❚ Pause":"▶ Play"};
 $("sl").oninput=e=>{playing=false;$("pl").textContent="▶ Play";const v=+e.target.value;exec(async()=>{idx=v;await load(hist[idx]);dirty=1})};
 $("ns").onclick=()=>exec(async()=>{cut();if(!seeds.includes(steps))seeds.push(steps);same=true;await commit();dirty=1});
 $("rs").onclick=()=>exec(async()=>{cut();if(!same){setM(run,await W0.call({t:"setz",z:await getz(W1),time:steps}));same=true}await commit();dirty=1});
@@ -622,7 +637,7 @@ $("reg").onchange=()=>{size();dirty=1};
 $("res").onchange=()=>exec(()=>init($("pre").value));
 $("lay").onchange=$("vw").onchange=$("op").oninput=$("pal").onchange=()=>{dirty=1};
 function loop(t){const e=Math.min(100,t-last);last=t;
- if(playing){acc=Math.min(GPU?96:12,acc+$("sp").value*e/1000);pump()}
+ if(playing){if(!GPU){playing=false;$("pl").textContent="▶ Play";return}acc=Math.min(96,acc+$("sp").value*e/1000);pump()}
  if(t-rt>1000){rate=rc*1000/(t-rt);rc=0;rt=t}
  if(dirty&&t-ld>(playing?(+$("sp").value>=96?200:120):30)){dirty=0;ld=t;render()}
  requestAnimationFrame(loop)}
