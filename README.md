@@ -16,7 +16,7 @@ Then visit `http://127.0.0.1:8765`.
 
 - Dual hemisphere modes: Northern or Southern, **equator to 80°**
 - Five coupled levels: 850, 700, 500, 300, and 250 hPa
-- Stabilized QG core: hyperviscosity, Rayleigh damping, equatorial/polar sponges, CFL-aware substepping
+- Stabilized QG core tuned toward Weather3D-like midlatitude systems: softer hyperviscosity, ~3.5-day zonal relax, stationary-wave nudge, delayed condensation, land–sea flux contrast
 - Above High resolution, harmonic/biharmonic viscosity scale with grid spacing so finer runs stay numerically stable
 - Grids finer than High integrate one model hour at a time with packed GPU readbacks so the page stays responsive
 - Synthetic starts plus baked analysis samples under `data/samples/`

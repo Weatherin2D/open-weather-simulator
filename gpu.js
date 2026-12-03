@@ -198,7 +198,7 @@ void main(){
 uniform sampler2DArray uZ,uP,uJQ,uLZ,uL4,uFF;
 uniform sampler2D uLP,uLF,uQR;
 uniform int uLayer; uniform int uIsTop;
-uniform float uBeta,uRF,uRE,uNU,uNU4,uTAU,uLAT1;
+uniform float uBeta,uRF,uRE,uNU,uNU4,uTAU,uLAT1,uTime,uStartDoy;
 void main(){
   ivec2 p=pix(); int i=p.x,j=p.y;
   if(j==0||j==NY()-1){o=0.; return;}
@@ -208,7 +208,6 @@ void main(){
   float l4=texelFetch(uL4,ivec3(p,uLayer),0).r;
   float ff=texelFetch(uFF,ivec3(p,uLayer),0).r;
   float pe=F(uP,uLayer,i+1,j), pw=F(uP,uLayer,i-1,j);
-  // zonal mean of z on this latitude
   float m=0.;
   for(int ii=0;ii<2048;ii++){ if(ii>=NX()) break; m+=texelFetch(uZ,ivec3(ii,j,uLayer),0).r; }
   m/=float(NX());
@@ -217,8 +216,13 @@ void main(){
   float sponge=3e-5*exp(-((ala-0.)/8.)*((ala-0.)/8.))+1.2e-5*exp(-((ala-uLAT1)/7.)*((ala-uLAT1)/7.));
   float lf=texelFetch(uLF,p,0).r;
   float lp=texelFetch(uLP,p,0).r;
-  float fric = uIsTop==1 ? uRE*(.75+.5*lf)*lp : 0.;
-  o=-jq - uBeta*(pe-pw)/(2.*uD) - uRF*(z-m) - (m-rj)/uTAU + uNU*lz - uNU4*l4 + ff - sponge*(z-m) - fric;
+  float fric = uIsTop==1 ? uRE*(.7+.75*lf)*lp : 0.;
+  float doy=uStartDoy+uTime/24.;
+  float jetLat=45.+5.*cos(6.2831853*(doy-20.)/365.);
+  float track=exp(-((ala-jetLat)/15.)*((ala-jetLat)/15.));
+  float lon=float(i)*360./float(NX());
+  float sw=2.0e-11*track*(uLayer<3?1.:.55)*(sin((lon-float(uHemi)*35.)*0.01745329252)+.4*sin(2.*(lon+float(uHemi)*70.)*0.01745329252));
+  o=-jq - uBeta*(pe-pw)/(2.*uD) - uRF*(z-m) - (m-rj)/uTAU + uNU*lz - uNU4*l4 + ff - sponge*(z-m) + sw - fric;
 }`);
 
     P.rkBlend = program(gl, C + `
@@ -283,7 +287,7 @@ float cl01(float x){return clamp(x,0.,1.);}
 float es(float t){return 6.112*exp(17.67*t/(t+243.5));}
 float rsat(float t,float q){float e=es(t); return .622*e/(q-e);}
 float pws(float t){return 12.*exp(.067*t);}
-float cloudTot(float rh,float a){return cl01(.1+.75*cl01((rh-.35)/.55)+.12*max(0.,a));}
+float cloudTot(float rh,float a){return cl01(.05+.8*cl01((rh-.55)/.4)+.12*max(0.,a));}
 float t2m(float t8,float ts){float a=t8+10.; return a+.35*(ts-a);}
 
 void main(){
@@ -299,7 +303,7 @@ void main(){
   float ecc=1.+.033*cos(6.2831853*doy/365.);
   float ut=mod(uTime,24.);
   float seas=-float(uHemi)*cos(6.2831853*(doy-35.)/365.); // NH warm in Jul; SH warm in Jan
-  float amp=4.2+2.2*cos((ala-35.)*pl);
+  float amp=3.0+1.6*cos((ala-40.)*pl);
   float sst0=texelFetch(uSST0,p,0).r;
   float sstNow=clamp(sst0+amp*seas*(.55+.45*cos(float(i)*6.2831853/float(NX()))), -1.8, 32.);
 
@@ -407,7 +411,7 @@ void main(){
   float b500=(thParc-TH2)/max(TH2,1.);
   float instab=cl01(max(0.,b700)*10.+max(0.,b500)*14.+max(0.,T2-t8)/12.);
   float stab=cl01((2.-(T2-t8))/6.), unstab=cl01((T2-t8)/5.);
-  float capeTrig=cl01((cape-80.)/700.)*cl01((180.+cin)/180.)*cl01((rh-.38)/.4);
+  float capeTrig=cl01((cape-50.)/700.)*cl01((180.+cin)/180.)*cl01((rh-.38)/.4);
   float hh=(ut+float(i)*360./float(NX())/15.-12.)*3.14159265/12.;
   float sphi=sin(lat*pl), cphi=cos(lat*pl);
   float cz=sphi*sd+cphi*cd*cos(hh);
@@ -424,24 +428,29 @@ void main(){
   float t2a=t8+10.;
   float hs=(8.+6.*unstab*day)*(.55+v10/9.);
   float tsky=t2a-18.+12.*cld+4.*cl01((W0-8.)/20.);
-  float keSea=.008*(1.-ice), keLand=.0012+.0045*cl01(soil/.7);
+  float betaSoil=clamp(soil/.75,.05,1.);
+  float keSea=.0055*(1.-ice), keLand=(.0010+.0040*cl01(soil/.7))*betaSoil;
   float ke=lf*keLand+(1.-lf)*keSea;
   float E=uMoi==1?ke*(1.+v10/8.)*max(0.,pws(tsC-8.)-Wlo):0.;
   float LE=LV*E/3600.;
   float H=hs*(tsC-t2a);
-  float Cs=lf*(2.2e5+1.5e5*cl01(soil))+(1.-lf)*(ice>0.?4e6:2e7);
+  float Cs=lf*(1.8e5+1.4e5*cl01(soil))+(1.-lf)*(ice>0.?4e6:2e7);
   float rel=(1.-lf)*(ice>0.?80.:23.);
   float tsNew=tsC;
   if(uLive==1) tsNew=tsC+uDt*(swn-5.3*(tsC-tsky)-H-LE+rel*(sstNow-tsC))/(Cs+uDt*(5.3+hs+rel));
 
   float P=0., convFrac=0., Pl=0., Pm=0., Pconv=0., Poro=0.;
   if(uMoi==1){
-    float satL=max(0.,Wlo-.98*PWs), satM=max(0.,Wmid-.98*PWm);
+    float fCond=1.-exp(-(uLive==1?uDt:1800.)/1800.);
+    float satL=max(0.,Wlo-.98*PWs)*fCond, satM=max(0.,Wmid-.98*PWm)*fCond;
     float liftL=max(0.,aDyn)*Wlo*cl01((rh-.42)/.45);
     float liftM=max(0.,aDyn)*Wmid*cl01((rhm-.4)/.5);
+    float front=cl01((max(0.,aDyn)-2e-5)/8e-5);
     Poro=min(.28*Wlo,max(0.,.014*oroUp*Wlo*cl01((rh-.32)/.5)*(.55+.45*lf)));
-    Pconv=min(.32*Wlo+.18*Wmid,max(0.,capeTrig*(.0035+.011*cl01((cape-250.)/2200.))*max(Wlo,.4)));
-    float Pls=satL+.009*liftL*(.5+.5*instab), Pms=satM+.007*liftM*(.4+.6*instab);
+    float deep0=cl01((cape-800.)/2000.), shallowEff=.15+.85*deep0;
+    Pconv=min(.32*Wlo+.18*Wmid,max(0.,capeTrig*(.0035+.011*cl01((cape-250.)/2200.))*max(Wlo,.4)*shallowEff));
+    float Pls=satL*(.55+.45*front)+.010*liftL*(.45+.55*instab)*(.7+.3*front);
+    float Pms=satM*(.5+.5*front)+.008*liftM*(.35+.65*instab)*(.65+.35*front);
     Pl=min(.55*Wlo,max(0.,Pls+.70*Poro+.55*Pconv));
     Pm=min(.55*Wmid,max(0.,Pms+.30*Poro+.45*Pconv));
     P=Pl+Pm; convFrac=P>1e-6?cl01((Pconv+.25*instab*max(0.,aDyn)*.004)/P):0.;
@@ -460,6 +469,8 @@ void main(){
     if(T2>0.){melt=min(sn,(.015+.004*max(0.,swn)/100.)*T2*uDt/3600.); sn-=melt;}
     snN=lf>0.?max(0.,sn):0.;
     float so=soil+(prRain+melt-E)*uDt/(3600.*25.);
+    float soilClim=.32+.28*cl01((58.-ala)/30.)+.12*cos(6.2831853*(doy-100.)/365.);
+    if(lf>0.) so+=uDt*(soilClim-so)/(20.*86400.);
     soN=lf>0.?clamp(so,.05,1.):1.;
   }
 
@@ -469,12 +480,13 @@ void main(){
     if(uLive==1 && j>0 && j<NY()-1){
       float swabs=uSol==1?.12*swin*(1.-.35*cld):0.;
       float deep=cl01((cape-800.)/2000.);
+      float baro=1.+.32*float(uHemi)*cos(6.2831853*(doy-15.)/365.);
       int lev=uOut-10;
       for(int l=0;l<4;l++){
         float tkA = l==0?tka0:(l==1?tka1:(l==2?tka2:tka3));
         float tkB = l==0?tka1:(l==1?tka2:(l==2?tka3:tka4));
         float tLev=.5*(tkA+tkB); // top→bottom interfaces match uTR[l]
-        float trad=uTR[l]-.28*(ala-42.)-3.*float(uHemi)*cos(6.2831853*(doy-18.)/365.)-6.*cl01(float(l)/3.);
+        float trad=uTR[l]-.32*baro*(ala-42.)-3.*float(uHemi)*cos(6.2831853*(doy-18.)/365.)-6.*cl01(float(l)/3.);
         float Hl=swabs*GR/(CPA*60000.)-7e-5*(tLev-trad)*(1.-.45*cld);
         if(l==3) Hl+=H*GR/(CPA*15000.)*(1.+.35*unstab*day);
         if(l==3 && lf>.4) Hl-=1.2e-5*stab*(1.-day);
@@ -820,8 +832,8 @@ void main(){
       MASSL: opts.MASSL,
       FLS: opts.FLS,
       FCV: opts.FCV,
-      NU: opts.NU != null ? opts.NU : 1.35e5,
-      NU4: opts.NU4 != null ? opts.NU4 : 2.8e15,
+      NU: opts.NU != null ? opts.NU : 1.1e5,
+      NU4: opts.NU4 != null ? opts.NU4 : 4.5e14,
     });
     this.time = 0;
     const { NX, NY, N } = m;
@@ -1058,12 +1070,14 @@ void main(){
       gl.uniform1i(U(gl, prog, "uLayer"), k);
       gl.uniform1i(U(gl, prog, "uIsTop"), k === 4 ? 1 : 0);
       gl.uniform1f(U(gl, prog, "uBeta"), 1.62e-11);
-      gl.uniform1f(U(gl, prog, "uRF"), 2.2e-6);
+      gl.uniform1f(U(gl, prog, "uRF"), 1.8e-6);
       gl.uniform1f(U(gl, prog, "uRE"), 5.5e-6);
       gl.uniform1f(U(gl, prog, "uNU"), this.meta.NU);
       gl.uniform1f(U(gl, prog, "uNU4"), this.meta.NU4);
-      gl.uniform1f(U(gl, prog, "uTAU"), 5 * 86400);
+      gl.uniform1f(U(gl, prog, "uTAU"), 3.5 * 86400);
       gl.uniform1f(U(gl, prog, "uLAT1"), 80);
+      gl.uniform1f(U(gl, prog, "uTime"), this.time || 0);
+      gl.uniform1f(U(gl, prog, "uStartDoy"), this.meta.startDoy || 317);
       this._bindDraw(dstK, k);
       this._draw(prog);
     }
@@ -1264,8 +1278,8 @@ void main(){ float r=texelFetch(uSrc,ivec2(gl_FragCoord.xy),0).r; o=vec4(r,0,0,1
     const needDiag = !opts || opts.needDiag !== false;
     this.physics(3600, { needDiag });
     let cf = this.cfl();
-    if (cf > 140) {
-      const damp = Math.min(0.2, (cf - 140) / 700);
+    if (cf > 160) {
+      const damp = Math.min(0.18, (cf - 160) / 800);
       for (let k = 0; k < 5; k++) this._laplTo(this.gpu.z, k, this.gpu.lz, k);
       const { gl, programs: P } = shared();
       for (let k = 0; k < 5; k++) {

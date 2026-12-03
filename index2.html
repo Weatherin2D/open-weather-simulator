@@ -59,15 +59,15 @@ canvas{width:100%;display:block;border:1px solid var(--ln);border-radius:6px;bac
 </div>
 <div id="cb" style="margin-top:8px"></div><div id="tl"><span id="tm"></span><input id="sl" type="range" min="0" max="0" value="0" aria-label="Timeline"><span id="info"></span></div>
 <div class="note" id="ln"></div><div class="note" id="hv">Hover a map to read values.</div>
-<div class="note">Pick Warm, Cool, Add low or Add high, then click Your run. For Move L/H, click a high or low, then click where it should go. Scrub the timeline back and edit to branch from that moment. Choose Northern or Southern Hemisphere (equator to 80°), a start date for season, and a synthetic or baked analysis start. Five QG levels with daylight heating, two-layer moisture, CAPE/CIN-triggered convection, soft-capped orographic rain with a rain shadow, and a stability-dependent boundary layer for 10 m wind and surface fluxes. Lightning stays a display diagnostic. Terrain and coasts use Natural Earth–based packs. The forecast engine runs entirely on WebGL2 GPGPU (required). Higher resolutions keep the same moist physics and step one hour at a time so the UI stays responsive; Ultra and above need a capable GPU.</div></div>
+<div class="note">Pick Warm, Cool, Add low or Add high, then click Your run. For Move L/H, click a high or low, then click where it should go. Scrub the timeline back and edit to branch from that moment. Choose Northern or Southern Hemisphere (equator to 80°), a start date for season, and a synthetic or baked analysis start. Five QG levels with daylight heating, two-layer moisture, CAPE/CIN-triggered convection, soft-capped orographic rain with a rain shadow, and a stability-dependent boundary layer for 10 m wind and surface fluxes. Lightning stays a display diagnostic. Terrain and coasts use Natural Earth–based packs. The forecast engine runs entirely on WebGL2 GPGPU (required). Synoptic behavior is tuned toward Weather3D-like midlatitude systems: longer-lived baroclinic waves, delayed condensation, land–sea contrast, and frontal/convective rain. Higher resolutions step one hour at a time; Ultra and above need a capable GPU.</div></div>
 </main>
 <script src="gpu.js"></script>
 <script id="model" type="text/plain">
 
 let NX,NY,N,D=250e3,ITL=.07,HMAX=500,XE,XW,OMM,RTM,WN;
 const SIZES=[[56,19],[112,37],[224,74],[448,149],[672,223],[896,298],[1120,373],[1344,448]]; // ~0–80°; Medium≈250 km
-const NLEV=5,BETA=1.62e-11,F0ABS=1.03e-4,G=9.81,NU=1.35e5,NU4=2.8e15,RF=2.2e-6,RE=5.5e-6,TAU=5*86400,KA=1.48e6,LAT0=0,LAT1=80,DREF_VISC=120e3;let F0=F0ABS,HEMI=1,START_DOY=317;
-// NU/NU4 were tuned near High (~120 km). Finer grids scale them with Δx so explicit RK stays stable.
+const NLEV=5,BETA=1.62e-11,F0ABS=1.03e-4,G=9.81,NU=1.1e5,NU4=4.5e14,RF=1.8e-6,RE=5.5e-6,TAU=3.5*86400,KA=1.48e6,LAT0=0,LAT1=80,DREF_VISC=120e3,TCOND=1800;let F0=F0ABS,HEMI=1,START_DOY=317;
+// NU/NU4 softened toward Weather3D-like ~6–12 h shortest-wave damping at High; finer grids still scale with Δx.
 function visc(){const r=Math.min(1,D/DREF_VISC);return{nu:NU*r*r,nu4:NU4*r*r*r*r}}
 // levels run top to bottom: 250, 300, 500, 700, 850 hPa (index 0..4). CC, VV, VI, MU are a consistent vertical-mode decomposition.
 const CC=[[-1.68e-10,1.68e-10,0,0,0],[6.72e-11,-8.4e-11,1.68e-11,0,0],[0,1.05e-11,-2.1e-11,1.05e-11,0],[0,0,1.2e-11,-2.8e-11,1.6e-11],[0,0,0,1.86666667e-11,-1.86666667e-11]],
@@ -85,7 +85,8 @@ function setupGrid(res,light,hemi){
   XE=new Int32Array(NX);XW=new Int32Array(NX);for(let i=0;i<NX;i++){XE[i]=(i+1)%NX;XW[i]=(i+NX-1)%NX}
   OMM=[];RTM=[];for(let m=0;m<NLEV;m++){const rj=Math.min(.999,(2+2*Math.cos(Math.PI/NY))/(4+MU[m]*D*D)),om=2/(1+Math.sqrt(1-rj*rj))-.02;OMM.push(om);RTM.push(Math.max(.03,om-1))}
   const A=n=>new Float64Array(n),views=a=>[0,1,2,3,4].map(k=>a.subarray(k*N,(k+1)*N));
-  PJ=UJ.map(u0=>{const a=A(NY),u=j=>u0*Math.exp(-(((ABS_LAT(j)-45)/16)**2))*Math.max(0,(ABS_LAT(j)-8)/12);for(let j=1;j<NY;j++)a[j]=a[j-1]-.5*(u(j-1)+u(j))*D;return a});
+  const jetLat0=45+5*Math.cos(2*Math.PI*(START_DOY-20)/365);
+  PJ=UJ.map(u0=>{const a=A(NY),u=j=>u0*Math.exp(-(((ABS_LAT(j)-jetLat0)/15)**2))*Math.max(0,(ABS_LAT(j)-8)/12);for(let j=1;j<NY;j++)a[j]=a[j-1]-.5*(u(j-1)+u(j))*D;return a});
   QR=[0,1,2,3,4].map(k=>{const a=A(NY);for(let j=1;j<NY-1;j++){let s=(PJ[k][j+1]+PJ[k][j-1]-2*PJ[k][j])/D/D;for(let m=0;m<NLEV;m++)s+=CC[k][m]*PJ[m][j];a[j]=s}a[0]=a[1];a[NY-1]=a[NY-2];return a});
   WN=[0,1,2,3,4].map(m=>{let s=0;for(let i=0;i<NLEV;i++)s+=VI[m][i]*PJ[i][NY-1];return s});
   ZR=new Float64Array(NY);for(let j=0;j<NY;j++)ZR[j]=1578+F0ABS/G*PJ[4][j];
@@ -132,11 +133,16 @@ function tend(S,dz,skip){const p=S.p,z=S.z,vc=visc();if(!skip)solve(S,ITL);
  for(let k=0;k<NLEV;k++){const o=k*N,tp=k==NLEV-1;for(let c=0;c<N;c++)QZ[o+c]=z[o+c]+(tp?TOP[c]:0);
   jac(S.pv[k],QZv[k],JQv[k]);lapl(S.zv[k],LZv[k]);lapl(LZv[k],L4v[k])}
  lapl(S.pv[NLEV-1],LP);S.q.set(JQv[2]);
+ const doyT=START_DOY+(S.time||0)/24,jetLat=45+5*Math.cos(2*Math.PI*(doyT-20)/365);
  for(let k=0;k<NLEV;k++)for(let j=1;j<NY-1;j++){const o=k*N+j*NX,rj=QR[k][j],ala=ABS_LAT(j);
   // Sponges: QG invalid near equator; calm polar channel near wall.
   const sponge=3e-5*Math.exp(-(((ala-0)/8)**2))+1.2e-5*Math.exp(-(((ala-LAT1)/7)**2));
+  const track=Math.exp(-(((ala-jetLat)/15)**2));
   let m=0;for(let i=0;i<NX;i++)m+=z[o+i];m/=NX;
-  for(let i=0;i<NX;i++){const c=o+i;dz[c]=-JQ[c]-BETA*(p[o+XE[i]]-p[o+XW[i]])/(2*D)-RF*(z[c]-m)-(m-rj)/TAU+vc.nu*LZ[c]-vc.nu4*L4[c]+FF[c]-sponge*(z[c]-m)-(k==NLEV-1?RE*(.75+.5*LF[j*NX+i])*LP[j*NX+i]:0)}}}
+  for(let i=0;i<NX;i++){const c=o+i,lon=i*360/NX;
+   // Weak Weather3D-like stationary waves (Icelandic/Azores–Pacific style) that traveling cyclones still ride over.
+   const sw=2.0e-11*track*(k<3?1:.55)*(Math.sin((lon-HEMI*35)*Math.PI/180)+.4*Math.sin(2*(lon+HEMI*70)*Math.PI/180));
+   dz[c]=-JQ[c]-BETA*(p[o+XE[i]]-p[o+XW[i]])/(2*D)-RF*(z[c]-m)-(m-rj)/TAU+vc.nu*LZ[c]-vc.nu4*L4[c]+FF[c]-sponge*(z[c]-m)+sw-(k==NLEV-1?RE*(.7+.75*LF[j*NX+i])*LP[j*NX+i]:0)}}}
 // Third-order Runge-Kutta; S.p is kept consistent with S.z at the end of every substep, so the first stage needs no inversion.
 function sub(S,dt){const M=NLEV*N,T=TMP;
  tend(S,K1,true);
@@ -150,7 +156,7 @@ function cfl(S){let m=0;const p=S.p;for(let k=0;k<3;k++){const o=k*N;for(let j=1
 // One model hour, split into as many substeps as the current wind speeds require.
 function step(S){physics(S,3600);let cf=cfl(S);
  // Scale-selective diffusion when the CFL estimate is high (∇² damps extrema).
- if(cf>140){const damp=Math.min(.2,(cf-140)/700);for(let k=0;k<NLEV;k++){lapl(S.zv[k],LZv[k]);for(let j=1;j<NY-1;j++){const o=k*N+j*NX;for(let i=0;i<NX;i++)S.z[o+i]+=damp*D*D*LZ[o+i]}}solve(S,ITL);cf=cfl(S)}
+ if(cf>160){const damp=Math.min(.18,(cf-160)/800);for(let k=0;k<NLEV;k++){lapl(S.zv[k],LZv[k]);for(let j=1;j<NY-1;j++){const o=k*N+j*NX;for(let i=0;i<NX;i++)S.z[o+i]+=damp*D*D*LZ[o+i]}}solve(S,ITL);cf=cfl(S)}
  const cflFac=D<DREF_VISC?1.0:1.15;const ns=Math.min(128,Math.max(1,Math.ceil(cf*3600/(cflFac*D))));for(let i=0;i<ns;i++)sub(S,3600/ns);S.time=(S.time||0)+1;return ns}
 function diag(S){const p=S.p,pm=S.pm;for(let c=0;c<N;c++)for(let m=0,b=0;m<NLEV;m++,b+=5)pm[m*N+c]=VI5[b]*p[c]+VI5[b+1]*p[N+c]+VI5[b+2]*p[2*N+c]+VI5[b+3]*p[3*N+c]+VI5[b+4]*p[4*N+c];
  solve(S,1e-8);jac(S.pv[2],S.zv[2],S.q)}
@@ -180,7 +186,7 @@ function capeCalc(t2,rhs,rhLo,rhMid){
   if(!lfc){if(bm>0){lfc=true;cape+=bm*dz}else cin+=bm*dz}else{if(bm>0)cape+=bm*dz;else break}}
  CAPEV=Math.min(Math.max(0,cape),6000);CINV=CAPEV<50?0:Math.max(cin,-400)}
 let CFG={sol:true,moi:true},LF,SSTC,SSTC0,OGX,OGY,FF,UWm,VWm,UMm,VMm,WA,WAm;
-const pws=t=>12*Math.exp(.067*t),cloudTot=(rh,a)=>cl01(.1+.75*cl01((rh-.35)/.55)+.12*Math.max(0,a)),t2m=(t8,ts)=>{const a=t8+DT2;return a+.35*(ts-a)};
+const pws=t=>12*Math.exp(.067*t),cloudTot=(rh,a)=>cl01(.05+.8*cl01((rh-.55)/.4)+.12*Math.max(0,a)),t2m=(t8,ts)=>{const a=t8+DT2;return a+.35*(ts-a)};
 // Stability-dependent 10 m reduction and Ekman turning from 850 hPa wind (land rougher / night more reduced).
 function wind10(u8,v8,lf,stab){const red=.40+.30*(1-stab)+.10*(1-lf),ang=.45+.25*lf+.20*stab,ca=Math.cos(ang),sa=Math.sin(ang)*HEMI;
  return[red*(u8*ca-v8*sa),red*(u8*sa+v8*ca)]}
@@ -199,7 +205,7 @@ function initSurf(S){const p=S.p,z=S.z;for(let j=0;j<NY;j++){const jn=Math.min(j
 function physics(S,dt){const p=S.p,z=S.z,x=S.x,t=S.time||0,doy=START_DOY+t/24,dec=-23.44*Math.PI/180*Math.cos(2*Math.PI*(doy+10)/365),sd=Math.sin(dec),cd=Math.cos(dec),ecc=1+.033*Math.cos(2*Math.PI*doy/365),ut=t%24,TS=5*N,WL=6*N,WM=7*N,SN=8*N,SO=9*N,cs=CFG.sol,cm=CFG.moi,live=dt>0,pl=Math.PI/180;
  // Seasonal SST; SH season flipped via HEMI on the annual cosine.
  const seas=-HEMI*Math.cos(2*Math.PI*(doy-35)/365); // NH warm in Jul; SH warm in Jan
- for(let j=0;j<NY;j++){const ala=ABS_LAT(j),amp=4.2+2.2*Math.cos((ala-35)*pl);for(let i=0;i<NX;i++){const c=j*NX+i;SSTC[c]=Math.max(-1.8,Math.min(32,SSTC0[c]+amp*seas*(0.55+0.45*Math.cos(i*2*Math.PI/NX))))}}
+ for(let j=0;j<NY;j++){const ala=ABS_LAT(j),amp=3.0+1.6*Math.cos((ala-40)*pl);for(let i=0;i<NX;i++){const c=j*NX+i;SSTC[c]=Math.max(-1.8,Math.min(32,SSTC0[c]+amp*seas*(0.55+0.45*Math.cos(i*2*Math.PI/NX))))}}
  // Low-level and mid-level winds for two-layer moisture advection.
  for(let j=0;j<NY;j++){const jn=Math.min(j+1,NY-1),js=Math.max(j-1,0),dy=(jn-js)*D;for(let i=0;i<NX;i++){const c=j*NX+i,e=j*NX+XE[i],w=j*NX+XW[i],n=jn*NX+i,s=js*NX+i;
   UWm[c]=-(p[3*N+n]-p[3*N+s]+p[4*N+n]-p[4*N+s])/(2*dy);VWm[c]=(p[3*N+e]-p[3*N+w]+p[4*N+e]-p[4*N+w])/(4*D);
@@ -225,27 +231,30 @@ function physics(S,dt){const p=S.p,z=S.z,x=S.x,t=S.time||0,doy=START_DOY+t/24,de
    const instab=cl01(Math.max(0,b700)*10+Math.max(0,b500)*14+Math.max(0,T2-t8)/12);
    const stab=cl01((2-(T2-t8))/6),unstab=cl01((T2-t8)/5);
    capeCalc(T2,Math.min(.95,.35+.55*rh),rh,rhm);
-   const cape=CAPEV,cin=CINV,capeTrig=cl01((cape-80)/700)*cl01((180+cin)/180)*cl01((rh-.38)/.4);
+   const cape=CAPEV,cin=CINV,capeTrig=cl01((cape-50)/700)*cl01((180+cin)/180)*cl01((rh-.38)/.4);
    const hh=(ut+i*360/NX/15-12)*Math.PI/12,cz=sphi*sd+cphi*cd*Math.cos(hh),swin=cs?1361*ecc*Math.max(0,cz):0,
     sdn=swin*.78*(1-.62*cld),day=cl01(swin/350);
    const albLand=.18+.12*cl01((.4-soil)/.4)+.45*cl01(snow/8),albOcean=.07+.5*ice,
     alb=lf*albLand+(1-lf)*albOcean,swn=(1-alb)*sdn;
    const w10v=wind10(u8,v8,lf,stab),v10=Math.hypot(w10v[0],w10v[1]);
    const t2a=t8+DT2,hs=(8+6*unstab*day)*(.55+v10/9),tsky=t2a-18+12*cld+4*cl01((W0-8)/20);
-   const keSea=.008*(1-ice),keLand=.0012+.0045*cl01(soil/.7),ke=lf*keLand+(1-lf)*keSea;
+   // Land evaporation uses Manabe-like β(soil); sea flux a bit weaker (Weather3D-like land–sea contrast).
+   const betaSoil=Math.max(.05,Math.min(1,soil/.75)),keSea=.0055*(1-ice),keLand=(.0010+.0040*cl01(soil/.7))*betaSoil,ke=lf*keLand+(1-lf)*keSea;
    const E=cm?ke*(1+v10/8)*Math.max(0,pws(tsC-8)-Wlo):0,LE=LV*E/3600,H=hs*(tsC-t2a);
-   const Cs=lf*(2.2e5+1.5e5*cl01(soil))+(1-lf)*(ice?4e6:2e7);
+   const Cs=lf*(1.8e5+1.4e5*cl01(soil))+(1-lf)*(ice?4e6:2e7);
    const rel=(1-lf)*(ice?80:23);
    if(live)z[TS+c]=tsC+dt*(swn-5.3*(tsC-tsky)-H-LE+rel*(sstNow-tsC))/(Cs+dt*(5.3+hs+rel));
    let P=0,convFrac=0,Pl=0,Pm=0,Pconv=0,Poro=0;
    if(cm){
-    const satL=Math.max(0,Wlo-.98*PWs),satM=Math.max(0,Wmid-.98*PWm);
+    // Condensation delayed ~TCOND (Weather3D-like cloud water lag) instead of dumping all supersaturation at once.
+    const fCond=1-Math.exp(-(live?dt:TCOND)/TCOND);
+    const satL=Math.max(0,Wlo-.98*PWs)*fCond,satM=Math.max(0,Wmid-.98*PWm)*fCond;
     const liftL=Math.max(0,aDyn)*Wlo*cl01((rh-.42)/.45),liftM=Math.max(0,aDyn)*Wmid*cl01((rhm-.4)/.5);
-    // Windward orographic rain from low-level moisture flux; soft-capped.
+    const front=cl01((Math.max(0,aDyn)-2e-5)/8e-5); // organize LS rain into frontal bands
     Poro=Math.min(.28*Wlo,Math.max(0,.014*oroUp*Wlo*cl01((rh-.32)/.5)*(0.55+0.45*lf)));
-    // CAPE-triggered convection, inhibited by CIN and dryness.
-    Pconv=Math.min(.32*Wlo+.18*Wmid,Math.max(0,capeTrig*(.0035+.011*cl01((cape-250)/2200))*Math.max(Wlo,0.4)));
-    const Pls=satL+.009*liftL*(.5+.5*instab),Pms=satM+.007*liftM*(.4+.6*instab);
+    const deep0=cl01((cape-800)/2000),shallowEff=.15+.85*deep0; // shallow warm Cu rains little
+    Pconv=Math.min(.32*Wlo+.18*Wmid,Math.max(0,capeTrig*(.0035+.011*cl01((cape-250)/2200))*Math.max(Wlo,0.4)*shallowEff));
+    const Pls=satL*(.55+.45*front)+.010*liftL*(.45+.55*instab)*( .7+.3*front),Pms=satM*(.5+.5*front)+.008*liftM*(.35+.65*instab)*(.65+.35*front);
     Pl=Math.min(.55*Wlo,Math.max(0,Pls+.70*Poro+.55*Pconv));
     Pm=Math.min(.55*Wmid,Math.max(0,Pms+.30*Poro+.45*Pconv));
     P=Pl+Pm;convFrac=P>1e-6?cl01((Pconv+.25*instab*Math.max(0,aDyn)*.004)/P):0;
@@ -262,11 +271,16 @@ function physics(S,dt){const p=S.p,z=S.z,x=S.x,t=S.time||0,doy=START_DOY+t/24,de
     let sn=snow+prSnow*(dt/3600),melt=0;
     if(T2>0){melt=Math.min(sn,(.015+.004*Math.max(0,swn)/100)*T2*dt/3600);sn-=melt}
     z[SN+c]=lf?Math.max(0,sn):0;
-    let so=soil+(prRain+melt-E)*dt/(3600*25);z[SO+c]=lf?Math.max(.05,Math.min(1,so)):1;
+    let so=soil+(prRain+melt-E)*dt/(3600*25);
+    // 20-day soil climatology nudge (avoids runaway summer drought), Weather3D-style.
+    const soilClim=.32+.28*cl01((58-ala)/30)+.12*Math.cos(2*Math.PI*(doy-100)/365);
+    if(lf&&live)so+=dt*(soilClim-so)/(20*86400);
+    z[SO+c]=lf?Math.max(.05,Math.min(1,so)):1;
     if(j>0&&j<NY-1){const swabs=cs?.12*swin*(1-.35*cld):0,deep=cl01((cape-800)/2000);
+     const baro=1+.32*HEMI*Math.cos(2*Math.PI*(doy-15)/365); // stronger winter baroclinicity
      for(let l=0;l<4;l++){
       const tLev=.5*(TKA[l]+TKA[l+1]); // top→bottom interfaces match TR[l]
-      const trad=TR[l]-.28*(ala-42)-3*HEMI*Math.cos(2*Math.PI*(doy-18)/365)-6*cl01(l/3);
+      const trad=TR[l]-.32*baro*(ala-42)-3*HEMI*Math.cos(2*Math.PI*(doy-18)/365)-6*cl01(l/3);
       let Hl=swabs*GR/(CPA*60000)-7e-5*(tLev-trad)*(1-.45*cld);
       if(l==3)Hl+=H*GR/(CPA*15000)*(1+.35*unstab*day);
       // Weak nocturnal stable BL cooling near the surface over land.
@@ -396,7 +410,7 @@ function derive(S,key){let o=DVP[key];if(!o||o.n!==N){o={n:N};for(const k of KS)
    capeCalc(t2,Math.min(.95,.35+.55*rh),rh,rhm);
    o.cape[c]=CAPEV;o.cinh[c]=CINV;o.lgt[c]=CAPEV>300?cl01((CAPEV-300)/2500)*cl01(cld*1.2)*100:0}}
   const doy=START_DOY+(S.time||0)/24,seas=-HEMI*Math.cos(2*Math.PI*(doy-35)/365),pl=Math.PI/180;
-  for(let j=0;j<NY;j++){const la=LAT(j),ala=Math.abs(la),amp=4.2+2.2*Math.cos((ala-35)*pl);for(let i=0;i<NX;i++){const c=j*NX+i,lf=env.land[c];
+  for(let j=0;j<NY;j++){const la=LAT(j),ala=Math.abs(la),amp=3.0+1.6*Math.cos((ala-40)*pl);for(let i=0;i<NX;i++){const c=j*NX+i,lf=env.land[c];
    const sst=Math.max(-1.8,Math.min(32,env.sst[c]+amp*seas*(0.55+0.45*Math.cos(i*2*Math.PI/NX))));
    o.sst[c]=sst;const ice=(1-lf)*cl01((-1.2-sst)/1.2);
    o.tsfc[c]=.55*o.ts[c]+.45*(lf>.45?env.tsfc[c]:sst-.4*ice)}}
