@@ -29,16 +29,16 @@ canvas{width:100%;display:block;border:1px solid var(--ln);border-radius:6px;bac
 #setup.off{display:none}
 #setup h1{font-size:22px;margin:0;letter-spacing:.02em}
 #setup .sub{color:#9aafbf;margin:0}
-#setup .row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-start}
-#setup .panel{background:rgba(8,14,20,.72);border:1px solid rgba(160,190,210,.22);border-radius:10px;padding:10px 12px;min-width:240px;flex:0 1 320px}
+#setup .row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:stretch;flex:1;min-height:0}
+#setup .panel{background:rgba(8,14,20,.72);border:1px solid rgba(160,190,210,.22);border-radius:10px;padding:10px 12px;min-width:240px;flex:0 1 320px;max-height:100%;overflow:auto}
 #setup .panel h2{font-size:13px;margin:0 0 8px;color:#9aafbf;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
 #setup .chips{display:flex;flex-wrap:wrap;gap:6px}
 #setup .chips button{background:rgba(255,255,255,.06);border:1px solid rgba(160,190,210,.25);color:#e8eef4;border-radius:6px;padding:5px 9px}
 #setup .chips button.on{background:#2a7ab8;border-color:#2a7ab8;color:#fff}
 #setup label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:#9aafbf;margin-top:8px}
 #setup input,#setup select{font:inherit;color:#e8eef4;background:rgba(0,0,0,.35);border:1px solid rgba(160,190,210,.28);border-radius:6px;padding:5px 8px}
-#setup .mapwrap{flex:1 1 420px;min-height:280px;position:relative;border-radius:10px;overflow:hidden;border:1px solid rgba(160,190,210,.25);background:#050b12}
-#ttMap{width:100%;height:100%;min-height:320px;display:block;touch-action:none;cursor:grab}
+#setup .mapwrap{flex:1 1 480px;min-height:360px;min-width:280px;position:relative;border-radius:10px;overflow:hidden;border:1px solid rgba(160,190,210,.25);background:#07101a}
+#ttMap{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #setup .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}
 #setup .go{background:#c2410c;border-color:#c2410c;color:#fff;font-weight:700;padding:8px 16px}
 #setup #ttInfo{font-size:12.5px;color:#b7c7d4;line-height:1.45}

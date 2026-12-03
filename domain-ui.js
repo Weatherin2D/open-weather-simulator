@@ -1,4 +1,4 @@
-// Weather3D-like domain picker on a full world map.
+// Weather3D-like domain picker on a full world map (slippy tiles + NE fallback).
 (function () {
   const P = window.OWSDomain;
   if (!P) return;
@@ -15,11 +15,19 @@
 
   const cv = $("ttMap"),
     ctx = cv.getContext("2d");
-  const view = { cx: 0.5, cy: 0.35, zoom: 1.8 };
-  const Z_MIN = 0.9,
-    Z_MAX = 6;
+  // Mercator view: cx,cy in 0…1 world space; zoom like Weather3D (tile scale = 256·2^z)
+  const view = { cx: 0.5, cy: 0.35, zoom: 2.2 };
+  const Z_MIN = 1.2,
+    Z_MAX = 12.5,
+    TZ_MIN = 2,
+    TZ_MAX = 12;
 
-  // Build chips
+  // Esri World Imagery (high detail) + light reference overlay
+  const TILE_IMG = (z, x, y) =>
+    `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+  const TILE_REF = (z, x, y) =>
+    `https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places_Alternate/MapServer/tile/${z}/${y}/${x}`;
+
   for (const km of P.SIZE_CHIPS) {
     const b = document.createElement("button");
     b.type = "button";
@@ -89,13 +97,6 @@
     drawReq();
   }
 
-  // Equirectangular world map (offline coasts)
-  function lonLatToXY(lat, lon) {
-    const x = ((lon + 180) / 360) * cv.clientWidth;
-    const y = ((90 - lat) / 180) * cv.clientHeight;
-    return [x, y];
-  }
-  // View in normalized mercator-ish 0..1
   function merc(lat, lon) {
     const x = (lon + 180) / 360;
     const s = Math.sin((lat * Math.PI) / 180);
@@ -109,7 +110,7 @@
     return [P.clamp(lat, -80, 80), ((lon + 540) % 360) - 180];
   }
   const mod = (a, n) => ((a % n) + n) % n;
-  const scale = () => Math.min(cv.clientWidth, cv.clientHeight) * Math.pow(2, view.zoom - 1);
+  const scale = () => 256 * 2 ** view.zoom;
   function toPx(mx, my) {
     let d = mx - view.cx;
     d -= Math.round(d);
@@ -119,37 +120,198 @@
     return [view.cx + (x - cv.clientWidth / 2) / scale(), view.cy + (y - cv.clientHeight / 2) / scale()];
   }
 
-  let landCache = null;
-  function ensureLand() {
-    if (landCache) return landCache;
-    const W = 720,
-      H = 360,
-      img = new ImageData(W, H);
-    for (let y = 0; y < H; y++) {
-      const lat = 90 - ((y + 0.5) / H) * 180;
-      for (let x = 0; x < W; x++) {
-        const lon = ((x + 0.5) / W) * 360 - 180;
-        const land = typeof isLand === "function" ? isLand(lon, lat) : false;
-        const q = (y * W + x) * 4;
-        if (land) {
-          img.data[q] = 38;
-          img.data[q + 1] = 72;
-          img.data[q + 2] = 52;
-          img.data[q + 3] = 255;
-        } else {
-          img.data[q] = 12;
-          img.data[q + 1] = 28;
-          img.data[q + 2] = 48;
-          img.data[q + 3] = 255;
+  // ---- slippy tiles ----
+  const tiles = new Map(); // key -> HTMLImageElement | 1 (loading) | 0 (failed)
+  let netFail = false;
+  function tileKey(kind, z, x, y) {
+    return kind + "/" + z + "/" + x + "/" + y;
+  }
+  function getTile(kind, z, x, y) {
+    const n = 2 ** z;
+    x = mod(x, n);
+    if (y < 0 || y >= n) return null;
+    const k = tileKey(kind, z, x, y);
+    const e = tiles.get(k);
+    if (e === 1 || e === 0) return null;
+    if (e) return e;
+    tiles.set(k, 1);
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      tiles.set(k, img);
+      drawReq();
+    };
+    img.onerror = () => {
+      tiles.set(k, 0);
+      if (!netFail) {
+        netFail = true;
+        ensureFallback();
+      }
+      drawReq();
+    };
+    img.src = kind === "ref" ? TILE_REF(z, x, y) : TILE_IMG(z, x, y);
+    return null;
+  }
+
+  // Natural Earth vector fallback (offline / tile failure)
+  let fallbackCanvas = null,
+    fallbackReady = false,
+    fallbackLoading = false;
+  function ensureFallback() {
+    if (fallbackReady || fallbackLoading) return;
+    fallbackLoading = true;
+    fetch("data/coasts/ne_110m_land.geojson")
+      .then((r) => r.json())
+      .then((gj) => {
+        const W = 2048,
+          H = 1024;
+        const c = document.createElement("canvas");
+        c.width = W;
+        c.height = H;
+        const g = c.getContext("2d");
+        g.fillStyle = "#0a2744";
+        g.fillRect(0, 0, W, H);
+        // soft ocean gradient
+        const grd = g.createLinearGradient(0, 0, 0, H);
+        grd.addColorStop(0, "#071c33");
+        grd.addColorStop(0.5, "#0c3a5c");
+        grd.addColorStop(1, "#071c33");
+        g.fillStyle = grd;
+        g.fillRect(0, 0, W, H);
+        g.fillStyle = "#3d6b45";
+        g.strokeStyle = "rgba(200,220,180,.35)";
+        g.lineWidth = 1;
+        const drawRing = (ring) => {
+          if (!ring || ring.length < 3) return;
+          g.beginPath();
+          for (let i = 0; i < ring.length; i++) {
+            const lon = ring[i][0],
+              lat = ring[i][1];
+            const x = ((lon + 180) / 360) * W;
+            const y = ((90 - lat) / 180) * H;
+            if (i === 0) g.moveTo(x, y);
+            else g.lineTo(x, y);
+          }
+          g.closePath();
+          g.fill();
+        };
+        const drawPoly = (coords) => {
+          // exterior + holes: evenodd
+          g.beginPath();
+          for (const ring of coords) {
+            for (let i = 0; i < ring.length; i++) {
+              const lon = ring[i][0],
+                lat = ring[i][1];
+              const x = ((lon + 180) / 360) * W;
+              const y = ((90 - lat) / 180) * H;
+              if (i === 0) g.moveTo(x, y);
+              else g.lineTo(x, y);
+            }
+            g.closePath();
+          }
+          g.fill("evenodd");
+        };
+        for (const f of gj.features || []) {
+          const geom = f.geometry;
+          if (!geom) continue;
+          if (geom.type === "Polygon") drawPoly(geom.coordinates);
+          else if (geom.type === "MultiPolygon") for (const p of geom.coordinates) drawPoly(p);
+        }
+        // coast strokes for extra clarity
+        g.strokeStyle = "rgba(230,240,220,.55)";
+        g.lineWidth = 1.2;
+        for (const f of gj.features || []) {
+          const geom = f.geometry;
+          if (!geom) continue;
+          const polys = geom.type === "Polygon" ? [geom.coordinates] : geom.type === "MultiPolygon" ? geom.coordinates : [];
+          for (const poly of polys) {
+            const ring = poly[0];
+            if (!ring) continue;
+            g.beginPath();
+            for (let i = 0; i < ring.length; i++) {
+              const x = ((ring[i][0] + 180) / 360) * W;
+              const y = ((90 - ring[i][1]) / 180) * H;
+              if (i === 0) g.moveTo(x, y);
+              else g.lineTo(x, y);
+            }
+            g.closePath();
+            g.stroke();
+          }
+        }
+        fallbackCanvas = c;
+        fallbackReady = true;
+        drawReq();
+      })
+      .catch(() => {
+        // Last-resort solid ocean so the canvas is never pure black
+        const c = document.createElement("canvas");
+        c.width = 8;
+        c.height = 4;
+        const g = c.getContext("2d");
+        g.fillStyle = "#0a2744";
+        g.fillRect(0, 0, 8, 4);
+        fallbackCanvas = c;
+        fallbackReady = true;
+        drawReq();
+      });
+  }
+
+  function drawFallbackWorld() {
+    if (!fallbackReady) {
+      ensureFallback();
+      return;
+    }
+    const c = fallbackCanvas;
+    for (let k = -1; k <= 1; k++) {
+      const [x0, y0] = toPx(k, 0);
+      const [x1, y1] = toPx(k + 1, 1);
+      ctx.drawImage(c, x0, y0, x1 - x0, y1 - y0);
+    }
+  }
+
+  function drawTiles() {
+    const W = cv.clientWidth,
+      H = cv.clientHeight;
+    const tz = Math.min(TZ_MAX, Math.max(TZ_MIN, Math.round(view.zoom)));
+    const n = 2 ** tz;
+    const s = 256 * 2 ** (view.zoom - tz);
+    const x0 = Math.floor(view.cx * n - W / 2 / s) - 1;
+    const x1 = Math.floor(view.cx * n + W / 2 / s) + 1;
+    const y0 = Math.max(0, Math.floor(view.cy * n - H / 2 / s) - 1);
+    const y1 = Math.min(n - 1, Math.floor(view.cy * n + H / 2 / s) + 1);
+    ctx.imageSmoothingEnabled = true;
+    let drew = 0;
+    for (let ty = y0; ty <= y1; ty++) {
+      for (let tx = x0; tx <= x1; tx++) {
+        const px = (tx - view.cx * n) * s + W / 2;
+        const py = (ty - view.cy * n) * s + H / 2;
+        let img = getTile("img", tz, tx, ty);
+        if (!img) {
+          // parent tile while loading
+          for (let z = tz - 1; z >= TZ_MIN; z--) {
+            const f = 2 ** (tz - z);
+            const pc = getTile("img", z, Math.floor(tx / f), Math.floor(ty / f));
+            if (!pc) continue;
+            const a = 256 / f;
+            ctx.drawImage(pc, mod(tx, f) * a, mod(ty, f) * a, a, a, px, py, s + 0.6, s + 0.6);
+            drew++;
+            img = null;
+            break;
+          }
+        }
+        if (img) {
+          ctx.drawImage(img, px, py, s + 0.6, s + 0.6);
+          drew++;
+          const ref = getTile("ref", tz, tx, ty);
+          if (ref) {
+            ctx.globalAlpha = 0.85;
+            ctx.drawImage(ref, px, py, s + 0.6, s + 0.6);
+            ctx.globalAlpha = 1;
+          }
         }
       }
     }
-    const c = document.createElement("canvas");
-    c.width = W;
-    c.height = H;
-    c.getContext("2d").putImageData(img, 0, 0);
-    landCache = c;
-    return c;
+    if (!drew) drawFallbackWorld();
   }
 
   function rect() {
@@ -166,10 +328,11 @@
 
   let raf = 0;
   function drawReq() {
-    if (!raf) raf = requestAnimationFrame(() => {
-      raf = 0;
-      draw();
-    });
+    if (!raf)
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        draw();
+      });
   }
 
   function draw() {
@@ -182,23 +345,18 @@
       cv.height = Math.round(H * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#050b12";
+    ctx.fillStyle = "#07101a";
     ctx.fillRect(0, 0, W, H);
-    // Draw world as three tiles for wrap
-    const land = ensureLand();
-    const s = scale();
-    for (let k = -1; k <= 1; k++) {
-      const [x0, y0] = toPx(k, 0);
-      const [x1, y1] = toPx(k + 1, 1);
-      ctx.drawImage(land, x0, y0, x1 - x0, y1 - y0);
-    }
-    // Domain rect
+    if (netFail) drawFallbackWorld();
+    else drawTiles();
+
+    // Domain rect overlay
     const r = rect();
     const xa = r.x0,
       xb = r.x1b,
       ya = r.y0,
       yb = r.y1;
-    ctx.fillStyle = "rgba(0,0,18,0.35)";
+    ctx.fillStyle = "rgba(0,0,18,0.38)";
     ctx.beginPath();
     ctx.rect(0, 0, W, H);
     ctx.rect(xa, ya, xb - xa, yb - ya);
@@ -232,18 +390,26 @@
     ctx.fillRect(lx - tw / 2 - 6, ly - 16, tw + 12, 18);
     ctx.fillStyle = "#fff";
     ctx.fillText(lab, lx, ly);
+    // Attribution
+    ctx.font = "11px system-ui,sans-serif";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "bottom";
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.fillRect(W - 210, H - 22, 204, 18);
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.fillText(netFail ? "Natural Earth (offline)" : "Esri World Imagery", W - 10, H - 6);
   }
 
   function fitView() {
     const W = cv.clientWidth || 800,
       H = cv.clientHeight || 600;
-    const cl = Math.cos((st.lat * Math.PI) / 180);
+    const cl = Math.max(0.25, Math.cos((st.lat * Math.PI) / 180));
     const [mx, my] = merc(st.lat, st.lon);
     view.cx = mx;
     view.cy = my;
-    const wFrac = st.lx / (40075 * Math.max(0.25, cl));
+    const wFrac = st.lx / (40075 * cl);
     const hFrac = st.ly / 40075;
-    const z = Math.log2(Math.min((0.42 * W) / (wFrac * Math.min(W, H)), (0.42 * H) / (hFrac * Math.min(W, H))));
+    const z = Math.log2(Math.min((0.45 * W) / (wFrac * 256), (0.45 * H) / (hFrac * 256)));
     view.zoom = P.clamp(z, Z_MIN, Z_MAX);
   }
   function clampView() {
@@ -339,7 +505,14 @@
   cv.addEventListener("pointercancel", () => {
     drag = null;
   });
-  new ResizeObserver(drawReq).observe(cv);
+  cv.addEventListener("dblclick", () => {
+    fitView();
+    drawReq();
+  });
+  new ResizeObserver(() => {
+    fitView();
+    drawReq();
+  }).observe(cv.parentElement || cv);
 
   async function start(fullHemi) {
     if (fullHemi) {
@@ -357,7 +530,6 @@
       g.dLon = 360;
       g.latS = g.hemi > 0 ? 0 : -80;
       g.latN = g.hemi > 0 ? 80 : 0;
-      // Use classic SIZES for full hemi so outer packs match.
       const ri = g.outerRes;
       g.NX = window.SIZES ? window.SIZES[ri][0] : g.NX;
       g.NY = window.SIZES ? window.SIZES[ri][1] : g.NY;
@@ -365,7 +537,8 @@
       g.dxKm = Math.round(g.D / 1000);
     }
     save();
-    if (window.OWSSetDomain) window.OWSSetDomain(g); else window.DOMAIN = g;
+    if (window.OWSSetDomain) window.OWSSetDomain(g);
+    else window.DOMAIN = g;
     $("sdate").value = $("ttDate").value;
     $("hemi").value = String(g.hemi);
     $("setup").classList.add("off");
@@ -380,12 +553,19 @@
   $("ttStart").onclick = () => start(false);
   $("ttHemi").onclick = () => start(true);
 
-  // Wait for coasts/isLand from main page
   const boot = async () => {
     if (typeof loadEnvAssets === "function") await loadEnvAssets();
+    ensureFallback(); // warm vector fallback while tiles load
     ui();
-    fitView();
-    drawReq();
+    // Layout may need a frame before canvas has size
+    requestAnimationFrame(() => {
+      fitView();
+      drawReq();
+      setTimeout(() => {
+        fitView();
+        drawReq();
+      }, 50);
+    });
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
