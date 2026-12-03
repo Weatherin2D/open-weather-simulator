@@ -66,7 +66,9 @@ canvas{width:100%;display:block;border:1px solid var(--ln);border-radius:6px;bac
 
 let NX,NY,N,D=250e3,ITL=.07,HMAX=500,XE,XW,OMM,RTM,WN;
 const SIZES=[[56,19],[112,37],[224,74],[448,149],[672,223],[896,298],[1120,373],[1344,448]]; // ~0–80°; Medium≈250 km
-const NLEV=5,BETA=1.62e-11,F0ABS=1.03e-4,G=9.81,NU=1.35e5,NU4=2.8e15,RF=2.2e-6,RE=5.5e-6,TAU=5*86400,KA=1.48e6,LAT0=0,LAT1=80;let F0=F0ABS,HEMI=1,START_DOY=317;
+const NLEV=5,BETA=1.62e-11,F0ABS=1.03e-4,G=9.81,NU=1.35e5,NU4=2.8e15,RF=2.2e-6,RE=5.5e-6,TAU=5*86400,KA=1.48e6,LAT0=0,LAT1=80,DREF_VISC=120e3;let F0=F0ABS,HEMI=1,START_DOY=317;
+// NU/NU4 were tuned near High (~120 km). Finer grids scale them with Δx so explicit RK stays stable.
+function visc(){const r=Math.min(1,D/DREF_VISC);return{nu:NU*r*r,nu4:NU4*r*r*r*r}}
 // levels run top to bottom: 250, 300, 500, 700, 850 hPa (index 0..4). CC, VV, VI, MU are a consistent vertical-mode decomposition.
 const CC=[[-1.68e-10,1.68e-10,0,0,0],[6.72e-11,-8.4e-11,1.68e-11,0,0],[0,1.05e-11,-2.1e-11,1.05e-11,0],[0,0,1.2e-11,-2.8e-11,1.6e-11],[0,0,0,1.86666667e-11,-1.86666667e-11]],
 VV=[[-0.447213595,-0.561089679,0.526245959,0.160739864,0.917970979],[-0.447213595,-0.535097317,0.444413794,0.117443387,-0.396190595],[-0.447213595,-0.183245163,-0.573986077,-0.372085006,0.019003157],[-0.447213595,0.304427691,-0.164292554,0.741968369,-0.00107992194],[-0.447213595,0.522105568,0.411229267,-0.520965866,9.08692904e-05]],
@@ -126,7 +128,7 @@ function solve(S,tol){const z=S.z,p=S.p,pm=S.pm,dd=D*D,lt=Math.log(tol);
   for(let k=0,b=0;k<NLEV;k++,b+=5)p[k*N+c]=VV5[b]*a0+VV5[b+1]*a1+VV5[b+2]*a2+VV5[b+3]*a3+VV5[b+4]*a4}}
 function qfromp(P,Z){for(let k=0;k<NLEV;k++){lapl(P.subarray(k*N,(k+1)*N),LP);for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const c=j*NX+i;
  if(j==0||j==NY-1)Z[k*N+c]=QR[k][j];else{let sum=LP[c];for(let m=0;m<NLEV;m++)sum+=CC[k][m]*P[m*N+c];Z[k*N+c]=sum}}}}
-function tend(S,dz,skip){const p=S.p,z=S.z;if(!skip)solve(S,ITL);
+function tend(S,dz,skip){const p=S.p,z=S.z,vc=visc();if(!skip)solve(S,ITL);
  for(let k=0;k<NLEV;k++){const o=k*N,tp=k==NLEV-1;for(let c=0;c<N;c++)QZ[o+c]=z[o+c]+(tp?TOP[c]:0);
   jac(S.pv[k],QZv[k],JQv[k]);lapl(S.zv[k],LZv[k]);lapl(LZv[k],L4v[k])}
  lapl(S.pv[NLEV-1],LP);S.q.set(JQv[2]);
@@ -134,7 +136,7 @@ function tend(S,dz,skip){const p=S.p,z=S.z;if(!skip)solve(S,ITL);
   // Sponges: QG invalid near equator; calm polar channel near wall.
   const sponge=3e-5*Math.exp(-(((ala-0)/8)**2))+1.2e-5*Math.exp(-(((ala-LAT1)/7)**2));
   let m=0;for(let i=0;i<NX;i++)m+=z[o+i];m/=NX;
-  for(let i=0;i<NX;i++){const c=o+i;dz[c]=-JQ[c]-BETA*(p[o+XE[i]]-p[o+XW[i]])/(2*D)-RF*(z[c]-m)-(m-rj)/TAU+NU*LZ[c]-NU4*L4[c]+FF[c]-sponge*(z[c]-m)-(k==NLEV-1?RE*(.75+.5*LF[j*NX+i])*LP[j*NX+i]:0)}}}
+  for(let i=0;i<NX;i++){const c=o+i;dz[c]=-JQ[c]-BETA*(p[o+XE[i]]-p[o+XW[i]])/(2*D)-RF*(z[c]-m)-(m-rj)/TAU+vc.nu*LZ[c]-vc.nu4*L4[c]+FF[c]-sponge*(z[c]-m)-(k==NLEV-1?RE*(.75+.5*LF[j*NX+i])*LP[j*NX+i]:0)}}}
 // Third-order Runge-Kutta; S.p is kept consistent with S.z at the end of every substep, so the first stage needs no inversion.
 function sub(S,dt){const M=NLEV*N,T=TMP;
  tend(S,K1,true);
@@ -149,7 +151,7 @@ function cfl(S){let m=0;const p=S.p;for(let k=0;k<3;k++){const o=k*N;for(let j=1
 function step(S){physics(S,3600);let cf=cfl(S);
  // Scale-selective diffusion when the CFL estimate is high (∇² damps extrema).
  if(cf>140){const damp=Math.min(.2,(cf-140)/700);for(let k=0;k<NLEV;k++){lapl(S.zv[k],LZv[k]);for(let j=1;j<NY-1;j++){const o=k*N+j*NX;for(let i=0;i<NX;i++)S.z[o+i]+=damp*D*D*LZ[o+i]}}solve(S,ITL);cf=cfl(S)}
- const ns=Math.min(96,Math.max(1,Math.ceil(cf*3600/(1.15*D))));for(let i=0;i<ns;i++)sub(S,3600/ns);S.time=(S.time||0)+1;return ns}
+ const cflFac=D<DREF_VISC?1.0:1.15;const ns=Math.min(128,Math.max(1,Math.ceil(cf*3600/(cflFac*D))));for(let i=0;i<ns;i++)sub(S,3600/ns);S.time=(S.time||0)+1;return ns}
 function diag(S){const p=S.p,pm=S.pm;for(let c=0;c<N;c++)for(let m=0,b=0;m<NLEV;m++,b+=5)pm[m*N+c]=VI5[b]*p[c]+VI5[b+1]*p[N+c]+VI5[b+2]*p[2*N+c]+VI5[b+3]*p[3*N+c]+VI5[b+4]*p[4*N+c];
  solve(S,1e-8);jac(S.pv[2],S.zv[2],S.q)}
 // ---------- shared thermodynamics (used by the simulation threads and by the display code)
@@ -309,7 +311,7 @@ function handle(m){switch(m.t){
  case"setz":if(!S)S=mk();S.z.set(m.z);S.time=m.time||0;diag(S);if(m.z.length<10*N)initSurf(S);physics(S,0);return out();
  case"cfg":if(m.startDoy!=null)START_DOY=+m.startDoy;if(S)physics(S,0);return out();
  case"getz":{const z=S.z.slice();return[{z},[z.buffer]]}
- case"gridmeta":{return[{NX,NY,N,D,HEMI,startDoy:START_DOY,OMM:OMM.slice(),RTM:RTM.slice(),WN:WN.slice(),MU:Float32Array.from(MU),VI:Float32Array.from(VI5),VV:Float32Array.from(VV5),CC:Float32Array.from(CC.flat()),QR:QR.map(a=>Float32Array.from(a)),TOP:Float32Array.from(TOP),LF:Float32Array.from(LF),SSTC0:Float32Array.from(SSTC0),OGX:Float32Array.from(OGX),OGY:Float32Array.from(OGY),KTK:Float32Array.from(KTK),TR:Float32Array.from(TR),PIK:Float32Array.from(PIK),ZREF:Float32Array.from(ZREF),PL:Float32Array.from(PL),MASSL:Float32Array.from(MASSL),FLS:Float32Array.from(FLS),FCV:Float32Array.from(FCV)},[]]}
+ case"gridmeta":{const vc=visc();return[{NX,NY,N,D,HEMI,startDoy:START_DOY,OMM:OMM.slice(),RTM:RTM.slice(),WN:WN.slice(),MU:Float32Array.from(MU),VI:Float32Array.from(VI5),VV:Float32Array.from(VV5),CC:Float32Array.from(CC.flat()),QR:QR.map(a=>Float32Array.from(a)),TOP:Float32Array.from(TOP),LF:Float32Array.from(LF),SSTC0:Float32Array.from(SSTC0),OGX:Float32Array.from(OGX),OGY:Float32Array.from(OGY),KTK:Float32Array.from(KTK),TR:Float32Array.from(TR),PIK:Float32Array.from(PIK),ZREF:Float32Array.from(ZREF),PL:Float32Array.from(PL),MASSL:Float32Array.from(MASSL),FLS:Float32Array.from(FLS),FCV:Float32Array.from(FCV),NU:vc.nu,NU4:vc.nu4},[]]}
  case"step":{if(m.cfg){CFG=m.cfg;if(m.cfg.startDoy!=null)START_DOY=+m.cfg.startDoy}for(let i=0;i<m.n;i++)step(S);if(!Number.isFinite(S.z[N]+S.z[3*N+(N>>1)]+S.p[2*N+(N>>1)]+S.z[5*N+(N>>1)]+S.z[6*N+(N>>1)]+S.z[8*N+(N>>1)]))return[{bad:1},[]];return out()}
  case"edit":{const o=new Float64Array(N);for(const b of m.blobs){const a=blob(b[0],b[1],b[2],b[3]);for(let c=0;c<N;c++)o[c]+=a[c]}
   const l=new Float64Array(N);lapl(o,l);for(let k=0;k<NLEV;k++){let cw=0;for(let q=0;q<NLEV;q++)cw+=CC[k][q]*m.W[q];for(let c=0;c<N;c++){S.p[k*N+c]+=m.W[k]*o[c];S.z[k*N+c]+=m.W[k]*l[c]+cw*o[c]}}

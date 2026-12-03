@@ -17,6 +17,7 @@ Then visit `http://127.0.0.1:8765`.
 - Dual hemisphere modes: Northern or Southern, **equator to 80°**
 - Five coupled levels: 850, 700, 500, 300, and 250 hPa
 - Stabilized QG core: hyperviscosity, Rayleigh damping, equatorial/polar sponges, CFL-aware substepping
+- Above High resolution, harmonic/biharmonic viscosity scale with grid spacing so finer runs stay numerically stable
 - Synthetic starts plus baked analysis samples under `data/samples/`
 - Two-layer moisture with emergent condensation–heating
 - CAPE/CIN-triggered convection (deep heating profile when CAPE is large)

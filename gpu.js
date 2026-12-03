@@ -210,7 +210,7 @@ void main(){
   float pe=F(uP,uLayer,i+1,j), pw=F(uP,uLayer,i-1,j);
   // zonal mean of z on this latitude
   float m=0.;
-  for(int ii=0;ii<1024;ii++){ if(ii>=NX()) break; m+=texelFetch(uZ,ivec3(ii,j,uLayer),0).r; }
+  for(int ii=0;ii<2048;ii++){ if(ii>=NX()) break; m+=texelFetch(uZ,ivec3(ii,j,uLayer),0).r; }
   m/=float(NX());
   float rj=texelFetch(uQR,ivec2(j,uLayer),0).r;
   float ala=absLat(j);
@@ -753,6 +753,8 @@ void main(){ float r=texelFetch(uSrc,ivec2(gl_FragCoord.xy),0).r; o=vec4(r,0,0,1
       MASSL: opts.MASSL,
       FLS: opts.FLS,
       FCV: opts.FCV,
+      NU: opts.NU != null ? opts.NU : 1.35e5,
+      NU4: opts.NU4 != null ? opts.NU4 : 2.8e15,
     });
     this.time = 0;
     const { NX, NY, N } = m;
@@ -991,8 +993,8 @@ void main(){ float r=texelFetch(uSrc,ivec2(gl_FragCoord.xy),0).r; o=vec4(r,0,0,1
       gl.uniform1f(U(gl, prog, "uBeta"), 1.62e-11);
       gl.uniform1f(U(gl, prog, "uRF"), 2.2e-6);
       gl.uniform1f(U(gl, prog, "uRE"), 5.5e-6);
-      gl.uniform1f(U(gl, prog, "uNU"), 1.35e5);
-      gl.uniform1f(U(gl, prog, "uNU4"), 2.8e15);
+      gl.uniform1f(U(gl, prog, "uNU"), this.meta.NU);
+      gl.uniform1f(U(gl, prog, "uNU4"), this.meta.NU4);
       gl.uniform1f(U(gl, prog, "uTAU"), 5 * 86400);
       gl.uniform1f(U(gl, prog, "uLAT1"), 80);
       this._bindDraw(dstK, k);
@@ -1214,7 +1216,9 @@ void main(){ float r=texelFetch(uSrc,ivec2(gl_FragCoord.xy),0).r; o=vec4(r,0,0,1
       cf = this.cfl();
     }
     // Same CFL criterion as CPU; higher ceiling lets fine grids stay stable without changing physics.
-    const ns = Math.min(96, Math.max(1, Math.ceil((cf * 3600) / (1.15 * this.meta.D))));
+    const dref = 120e3;
+    const cflFac = this.meta.D < dref ? 1.0 : 1.15;
+    const ns = Math.min(128, Math.max(1, Math.ceil((cf * 3600) / (cflFac * this.meta.D))));
     for (let i = 0; i < ns; i++) this.sub(3600 / ns);
     this.time += 1;
     return ns;
