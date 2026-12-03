@@ -29,7 +29,8 @@ Then visit `http://127.0.0.1:8765`.
 ## Controls
 
 - **Hemisphere / Start date / Start**: domain, season, and IC
-- **Play / speed**: integrate the model
+- **Play / speed**: integrate the model (up to 768 h/s on GPU with larger step batches)
+- **Resolution**: Low through Hyper (~470 km down to ~18 km); finer grids keep the same moist physics and CFL substepping
 - **Warm / Cool / Add low / Add high / Move L/H**: edit *Your run*
 - **Save / Load**: checkpoint JSON (`format: 3`)
 

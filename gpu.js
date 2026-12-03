@@ -514,13 +514,13 @@ void main(){
 }`);
 
     P.maxReduce = program(gl, C + `
-uniform sampler2D uSrc; uniform int uStride;
+uniform sampler2D uSrc; uniform ivec2 uSrcSize;
 void main(){
   ivec2 p=pix();
   float m=0.;
   for(int dy=0;dy<2;dy++) for(int dx=0;dx<2;dx++){
     ivec2 q=p*2+ivec2(dx,dy);
-    if(q.x<uSize.x && q.y<uSize.y) m=max(m, texelFetch(uSrc,q,0).r);
+    if(q.x<uSrcSize.x && q.y<uSrcSize.y) m=max(m, texelFetch(uSrc,q,0).r);
   }
   o=m;
 }`);
@@ -748,7 +748,16 @@ void main(){ float r=texelFetch(uSrc,ivec2(gl_FragCoord.xy),0).r; o=vec4(r,0,0,1
     const { NX, NY, N } = m;
     // destroy old
     if (this.gpu) {
-      for (const t of Object.values(this.gpu)) if (t && gl.isTexture(t)) gl.deleteTexture(t);
+      for (const v of Object.values(this.gpu)) {
+        if (Array.isArray(v)) {
+          for (const item of v) {
+            const tex = item && item.tex;
+            if (tex) gl.deleteTexture(tex);
+          }
+        } else if (v) {
+          try { gl.deleteTexture(v); } catch (_) {}
+        }
+      }
     }
     const g = (this.gpu = {});
     g.z = texArray(gl, NX, NY, 10);
@@ -768,6 +777,17 @@ void main(){ float r=texelFetch(uSrc,ivec2(gl_FragCoord.xy),0).r; o=vec4(r,0,0,1
     g.q = tex2D(gl, NX, NY);
     g.lp = tex2D(gl, NX, NY);
     g.cfl = tex2D(gl, NX, NY);
+    g.x = texArray(gl, NX, NY, 10);
+    // Pyramid for GPU max-reduce CFL (avoids full-grid readback).
+    g.cflPyr = [];
+    {
+      let w = NX, h = NY;
+      while (w > 1 || h > 1) {
+        w = Math.max(1, (w + 1) >> 1);
+        h = Math.max(1, (h + 1) >> 1);
+        g.cflPyr.push({ tex: tex2D(gl, w, h), w, h });
+      }
+    }
     g.top = tex2D(gl, NX, NY, opts.TOP);
     g.lf = tex2D(gl, NX, NY, opts.LF);
     g.sst0 = tex2D(gl, NX, NY, opts.SSTC0);
@@ -794,6 +814,7 @@ void main(){ float r=texelFetch(uSrc,ivec2(gl_FragCoord.xy),0).r; o=vec4(r,0,0,1
       [g.l4, 5],
       [g.ff, 5],
       [g.qz, 5],
+      [g.x, 10],
     ]) {
       for (let layer = 0; layer < depth; layer++) this._uploadLayer(tex, layer, zeros);
     }
@@ -809,6 +830,9 @@ void main(){ float r=texelFetch(uSrc,ivec2(gl_FragCoord.xy),0).r; o=vec4(r,0,0,1
     };
     this._readTex = null;
     this._cflScratch = null;
+    this._cflReadTex = null;
+    this._cflOne = null;
+    this._diagReady = false;
     this._zero = zeros;
     return this;
   };
@@ -1033,22 +1057,63 @@ void main(){ float r=texelFetch(uSrc,ivec2(gl_FragCoord.xy),0).r; o=vec4(r,0,0,1
     this.solve(0.07);
   };
 
+  GpuModel.prototype._bindDrawSized = function (tex, w, h) {
+    const ctx = shared();
+    const { gl, fbo } = ctx;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.viewport(0, 0, w, h);
+  };
+
   GpuModel.prototype.cfl = function () {
     const { gl, programs: P } = shared();
+    const m = this.meta;
     gl.useProgram(P.cflCell);
     this._setCommon(P.cflCell);
     this._bindTexArray(P.cflCell, "uP", this.gpu.p, 0);
     this._bindDraw2D(this.gpu.cfl);
     this._draw(P.cflCell);
-    // CPU reduce via readback (small grids OK; extreme still fine once/hour)
-    const tmp = this._cflScratch || (this._cflScratch = new Float32Array(this.meta.N));
-    this._read2D(this.gpu.cfl, tmp);
-    let m = 0;
-    for (let i = 0; i < tmp.length; i++) if (tmp[i] > m) m = tmp[i];
-    return m;
+    // Hierarchical GPU max — only the final 1×1 (or tiny) texel is read back.
+    let src = this.gpu.cfl, sw = m.NX, sh = m.NY;
+    const pyr = this.gpu.cflPyr || [];
+    for (let i = 0; i < pyr.length; i++) {
+      const { tex, w, h } = pyr[i];
+      gl.useProgram(P.maxReduce);
+      // Override viewport size for the reduce destination while keeping grid meta intact.
+      gl.uniform2i(U(gl, P.maxReduce, "uSize"), w, h);
+      gl.uniform1f(U(gl, P.maxReduce, "uD"), m.D);
+      gl.uniform1i(U(gl, P.maxReduce, "uHemi"), m.HEMI);
+      this._bindTex(P.maxReduce, "uSrc", src, 0);
+      gl.uniform2i(U(gl, P.maxReduce, "uSrcSize"), sw, sh);
+      this._bindDrawSized(tex, w, h);
+      this._draw(P.maxReduce);
+      src = tex; sw = w; sh = h;
+    }
+    const one = this._cflOne || (this._cflOne = new Float32Array(1));
+    // Pack tiny result through existing 2D reader path (RGBA) without allocating full grid.
+    if (!this._cflReadTex) {
+      this._cflReadTex = tex2DRGBA(gl, 1, 1, null);
+      this._cflReadBuf = new Float32Array(4);
+    }
+    const pack = this._pack2D || (this._pack2D = program(gl, `#version 300 es
+precision highp float; precision highp sampler2D;
+in vec2 vUv; out vec4 o; uniform sampler2D uSrc;
+void main(){ float r=texelFetch(uSrc,ivec2(gl_FragCoord.xy),0).r; o=vec4(r,0,0,1); }`));
+    const { fbo } = shared();
+    gl.useProgram(pack);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, src);
+    gl.uniform1i(U(gl, pack, "uSrc"), 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this._cflReadTex, 0);
+    gl.viewport(0, 0, 1, 1);
+    gl.bindVertexArray(shared().vao);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, this._cflReadBuf);
+    return this._cflReadBuf[0] || 0;
   };
 
-  GpuModel.prototype.physics = function (dt) {
+  GpuModel.prototype.physics = function (dt, opts) {
     const { gl, programs: P } = shared();
     const live = dt > 0 ? 1 : 0;
     const outs = [
@@ -1091,10 +1156,11 @@ void main(){ float r=texelFetch(uSrc,ivec2(gl_FragCoord.xy),0).r; o=vec4(r,0,0,1
       else this._bindDraw2D(destTex);
       this._draw(prog);
     };
-    // zero FF then write layers
+    // Clear FF on GPU (no CPU zero upload), then write heating layers when live.
     for (let k = 0; k < 5; k++) {
-      const zeros = this._zero || (this._zero = new Float32Array(this.meta.N));
-      this._uploadLayer(this.gpu.ff, k, zeros);
+      this._bindDraw(this.gpu.ff, k);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
     }
     if (live) for (let k = 0; k < 5; k++) runOut(10 + k, this.gpu.ff, k, true);
     // surface fields → zTmp first then copy to z (avoid read/write hazard)
@@ -1107,15 +1173,17 @@ void main(){ float r=texelFetch(uSrc,ivec2(gl_FragCoord.xy),0).r; o=vec4(r,0,0,1
       this._bindDraw(this.gpu.z, layer);
       this._draw(P.copy);
     }
-    // diagnostics into cpu.x via readbacks of out 20..29 into scratch layers
-    for (let d = 0; d < 10; d++) {
-      runOut(20 + d, this.gpu.zTmp, d, true);
-      this._readLayer(this.gpu.zTmp, d, this.cpu.x.subarray(d * this.meta.N, (d + 1) * this.meta.N));
+    // Diagnostics stay on the GPU until download* — skip entirely for mid-batch hours.
+    const needDiag = !opts || opts.needDiag !== false;
+    if (needDiag) {
+      for (let d = 0; d < 10; d++) runOut(20 + d, this.gpu.x, d, true);
+      this._diagReady = true;
     }
   };
 
-  GpuModel.prototype.step = function () {
-    this.physics(3600);
+  GpuModel.prototype.step = function (opts) {
+    const needDiag = !opts || opts.needDiag !== false;
+    this.physics(3600, { needDiag });
     let cf = this.cfl();
     if (cf > 140) {
       const damp = Math.min(0.2, (cf - 140) / 700);
@@ -1135,10 +1203,40 @@ void main(){ float r=texelFetch(uSrc,ivec2(gl_FragCoord.xy),0).r; o=vec4(r,0,0,1
       this.solve(0.07);
       cf = this.cfl();
     }
-    const ns = Math.min(48, Math.max(1, Math.ceil((cf * 3600) / (1.15 * this.meta.D))));
+    // Same CFL criterion as CPU; higher ceiling lets fine grids stay stable without changing physics.
+    const ns = Math.min(96, Math.max(1, Math.ceil((cf * 3600) / (1.15 * this.meta.D))));
     for (let i = 0; i < ns; i++) this.sub(3600 / ns);
     this.time += 1;
     return ns;
+  };
+
+  GpuModel.prototype.stepN = function (n) {
+    n = n | 0;
+    if (n <= 0) return 0;
+    let total = 0;
+    for (let i = 0; i < n - 1; i++) total += this.step({ needDiag: false });
+    total += this.step({ needDiag: true });
+    return total;
+  };
+
+  GpuModel.prototype._pullDiag = function () {
+    if (!this._diagReady) this.physics(0, { needDiag: true });
+    const N = this.meta.N;
+    for (let d = 0; d < 10; d++) this._readLayer(this.gpu.x, d, this.cpu.x.subarray(d * N, (d + 1) * N));
+    this._diagReady = false;
+  };
+
+  GpuModel.prototype.downloadLight = function () {
+    const N = this.meta.N;
+    for (let k = 0; k < 5; k++) this._readLayer(this.gpu.p, k, this.cpu.p.subarray(k * N, (k + 1) * N));
+    this._read2D(this.gpu.q, this.cpu.q);
+    this._pullDiag();
+    return {
+      p: this.cpu.p.slice(),
+      q: this.cpu.q.slice(),
+      x: this.cpu.x.slice(),
+      time: this.time,
+    };
   };
 
   GpuModel.prototype.download = function () {
@@ -1146,6 +1244,7 @@ void main(){ float r=texelFetch(uSrc,ivec2(gl_FragCoord.xy),0).r; o=vec4(r,0,0,1
     for (let k = 0; k < 10; k++) this._readLayer(this.gpu.z, k, this.cpu.z.subarray(k * N, (k + 1) * N));
     for (let k = 0; k < 5; k++) this._readLayer(this.gpu.p, k, this.cpu.p.subarray(k * N, (k + 1) * N));
     this._read2D(this.gpu.q, this.cpu.q);
+    this._pullDiag();
     return {
       p: this.cpu.p.slice(),
       q: this.cpu.q.slice(),

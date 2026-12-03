@@ -55,12 +55,30 @@ async function main(){
     const z=cpu({t:'getz'})[0].z;
     gpu.uploadState(new Float32Array(z), new Float32Array(seeded.p), 0);
     gpu.physics(0);
-    for(let i=0;i<12;i++) gpu.step();
+    gpu.stepN(8);
+    const light=gpu.downloadLight();
+    let m=0; for(const v of light.p){const a=Math.abs(v); if(Number.isFinite(a)&&a>m)m=a}
+    if(!Number.isFinite(m) || m>1e12) throw new Error('unstable light maxP='+m);
+    if(!Number.isFinite(light.x[Math.floor(meta.N/2)])) throw new Error('nonfinite x');
+    gpu.stepN(4);
     const d=gpu.download();
-    let m=0; for(const v of d.p){const a=Math.abs(v); if(Number.isFinite(a)&&a>m)m=a}
+    m=0; for(const v of d.p){const a=Math.abs(v); if(Number.isFinite(a)&&a>m)m=a}
     out.maxP=m; out.steps=12; out.N=meta.N; out.NX=meta.NX; out.NY=meta.NY;
     if(!Number.isFinite(m) || m>1e12) throw new Error('unstable maxP='+m);
     if(!Number.isFinite(d.z[Math.floor(meta.N/2)])) throw new Error('nonfinite z');
+    // Quick higher-res smoke (High 224×74) keeps CFL/physics path honest.
+    cpu({t:'setup',res:2,hemi:1,startDoy:15,land:b64(env.land),elev:b64(env.elev),sst:b64(env.sst)});
+    const metaHi=cpu({t:'gridmeta'})[0];
+    gpu.setup(metaHi);
+    const seededHi=cpu({t:'seed',pr:0})[0];
+    const zHi=cpu({t:'getz'})[0].z;
+    gpu.uploadState(new Float32Array(zHi), new Float32Array(seededHi.p), 0);
+    gpu.physics(0);
+    gpu.stepN(3);
+    const hi=gpu.downloadLight();
+    let mh=0; for(const v of hi.p){const a=Math.abs(v); if(Number.isFinite(a)&&a>mh)mh=a}
+    if(!Number.isFinite(mh) || mh>1e12) throw new Error('unstable hi maxP='+mh);
+    out.hi={NX:metaHi.NX,NY:metaHi.NY,maxP:mh};
     out.ok=true;
   }catch(e){ out.err=String(e&&e.stack||e); }
   window.__RESULT=out;

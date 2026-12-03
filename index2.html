@@ -30,14 +30,14 @@ canvas{width:100%;display:block;border:1px solid var(--ln);border-radius:6px;bac
 <div class="sub">Edit the atmosphere, run it as long as you like, and make any moment the new start.</div>
 <div class="bar">
 <button id="pl">▶ Play</button>
-<label>Speed <select id="sp"><option>1<option>3<option selected>6<option>12<option>24<option>48<option>96</select> h/s</label>
+<label>Speed <select id="sp"><option>1<option>3<option selected>6<option>12<option>24<option>48<option>96<option>192<option>384<option>768</select> h/s</label>
 <label title="Solar heating with a day and night cycle, surface temperature and sensible heat"><input type="checkbox" id="sol" checked> Daylight heating</label>
 <label title="Column water, evaporation, condensation and latent heating"><input type="checkbox" id="moi" checked> Moisture &amp; heating</label>
 <label>Hemisphere <select id="hemi"><option value="1" selected>Northern (0–80°N)<option value="-1">Southern (0–80°S)</select></label>
 <label>Start date <input id="sdate" type="date" value="2024-11-13" title="Controls season (solar / SST / snow guess)"></label>
 <label>Start <select id="pre"><option value="0">Waves on a jet<option value="1">Blocking high<option value="2">Deep trough<option value="a:analysis-2024-01-15-nh">Analysis 2024-01-15 NH<option value="a:analysis-2024-07-15-nh">Analysis 2024-07-15 NH<option value="a:analysis-2024-01-15-sh">Analysis 2024-01-15 SH<option value="a:analysis-2024-07-15-sh">Analysis 2024-07-15 SH</select></label>
 <label>Map <select id="reg"><optgroup label="Northern Hemisphere"><option value="hemi">Northern Hemisphere<option value="arc">Arctic (north of 45°N)</optgroup><optgroup label="Southern Hemisphere"><option value="hemiS">Southern Hemisphere<option value="ant">Antarctic fringe<option value="aus">Australia &amp; NZ<option value="samer">Southern South America<option value="saf">Southern Africa<option value="socr">Southern Ocean</optgroup><optgroup label="Europe"><option value="eur">Western Europe<option value="bri">British Isles<option value="med">Mediterranean<option value="sca">Scandinavia<option value="eu">Atlantic–Europe (wide)</optgroup><optgroup label="Americas"><option value="usa">Contiguous US<option value="usw">Western US &amp; Canada<option value="use">Eastern US &amp; Canada<option value="ala">Alaska &amp; NE Pacific<option value="na">North America (wide)<option value="nat">North Atlantic &amp; Greenland</optgroup><optgroup label="Asia and Pacific"><option value="jpn">China, Korea &amp; Japan<option value="sib">Siberia<option value="cas">Central Asia &amp; Middle East<option value="as">East Asia (wide)<option value="npac">North Pacific</optgroup></select></label>
-<label>Resolution <select id="res"><option value="0">Low (56×19, ~470 km)<option value="1" selected>Medium (112×37, ~240 km)<option value="2">High (224×74, ~120 km)<option value="3">Very high (448×149, ~60 km)<option value="4">Ultra (672×223, ~40 km)<option value="5">Extreme (896×298, ~30 km)</select></label>
+<label>Resolution <select id="res"><option value="0">Low (56×19, ~470 km)<option value="1" selected>Medium (112×37, ~240 km)<option value="2">High (224×74, ~120 km)<option value="3">Very high (448×149, ~60 km)<option value="4">Ultra (672×223, ~40 km)<option value="5">Extreme (896×298, ~30 km)<option value="6">Ultrafine (1120×373, ~24 km)<option value="7">Hyper (1344×448, ~18 km)</select></label>
 <label>Layer <select id="lay"><optgroup label="Pressure and height"><option value="z4">250 hPa height<option value="z3">300 hPa height<option value="z2" selected>500 hPa height<option value="z1">700 hPa height<option value="z0">850 hPa height<option value="mslp">Sea-level pressure</optgroup><optgroup label="Temperature"><option value="t2">2 m<option value="t0">850 hPa<option value="t1">700 hPa<option value="t5">500 hPa<option value="t3">300 hPa<option value="t4">250 hPa</optgroup><optgroup label="Wind"><option value="w10">10 m<option value="w0">850 hPa<option value="w1">700 hPa<option value="w2">500 hPa<option value="w3">300 hPa<option value="w4">250 hPa</optgroup><optgroup label="Rain, snow, cloud"><option value="rain">Rain<option value="snow">Snow<option value="cl">Cloud, total<option value="cll">Cloud, low<option value="clm">Cloud, mid<option value="clh">Cloud, high</optgroup><optgroup label="Surface and moisture"><option value="ts">Surface temperature<option value="pw">Precipitable water<option value="wlo">Low-level water<option value="wmid">Mid-level water<option value="sw">Solar radiation at the surface<option value="pcv">Convective rain fraction<option value="snw">Snow pack (SWE)<option value="soil">Soil moisture</optgroup><optgroup label="Instability"><option value="cape">CAPE (drives convection)</option><option value="cinh">CINH (inhibits convection)</option><option value="lgt">Lightning probability</option></optgroup><optgroup label="Environment"><option value="elev">Terrain elevation</option><option value="land">Land fraction</option><option value="sst">Sea-surface temperature</option><option value="tsfc">Surface climate / skin</option></optgroup></select></label>
 <label>Opacity <input id="op" type="range" min="0" max="100" value="100"></label>
 <label>Palette <select id="pal"><option value="default" selected>Pivotal<option value="colorblind">Colorblind<option value="grayscale">Grayscale<option value="inverted">Inverted</select></label>
@@ -58,13 +58,13 @@ canvas{width:100%;display:block;border:1px solid var(--ln);border-radius:6px;bac
 </div>
 <div id="cb" style="margin-top:8px"></div><div id="tl"><span id="tm"></span><input id="sl" type="range" min="0" max="0" value="0" aria-label="Timeline"><span id="info"></span></div>
 <div class="note" id="ln"></div><div class="note" id="hv">Hover a map to read values.</div>
-<div class="note">Pick Warm, Cool, Add low or Add high, then click Your run. For Move L/H, click a high or low, then click where it should go. Scrub the timeline back and edit to branch from that moment. Choose Northern or Southern Hemisphere (equator to 80°), a start date for season, and a synthetic or baked analysis start. Five QG levels with daylight heating, two-layer moisture, CAPE/CIN-triggered convection, soft-capped orographic rain with a rain shadow, and a stability-dependent boundary layer for 10 m wind and surface fluxes. Lightning stays a display diagnostic. Terrain and coasts use Natural Earth–based packs. Dynamics and physics step on the GPU via WebGL2 (CPU workers are the fallback). Extreme resolution needs a lot of memory.</div></div>
+<div class="note">Pick Warm, Cool, Add low or Add high, then click Your run. For Move L/H, click a high or low, then click where it should go. Scrub the timeline back and edit to branch from that moment. Choose Northern or Southern Hemisphere (equator to 80°), a start date for season, and a synthetic or baked analysis start. Five QG levels with daylight heating, two-layer moisture, CAPE/CIN-triggered convection, soft-capped orographic rain with a rain shadow, and a stability-dependent boundary layer for 10 m wind and surface fluxes. Lightning stays a display diagnostic. Terrain and coasts use Natural Earth–based packs. Dynamics and physics step on the GPU via WebGL2 (CPU workers are the fallback). Higher resolutions and fast play keep the same moist physics; Hyper needs a capable GPU and more memory.</div></div>
 </main>
 <script src="gpu.js"></script>
 <script id="model" type="text/plain">
 
 let NX,NY,N,D=250e3,ITL=.07,HMAX=500,XE,XW,OMM,RTM,WN;
-const SIZES=[[56,19],[112,37],[224,74],[448,149],[672,223],[896,298]]; // ~0–80° at D≈250 km (Medium)
+const SIZES=[[56,19],[112,37],[224,74],[448,149],[672,223],[896,298],[1120,373],[1344,448]]; // ~0–80°; Medium≈250 km
 const NLEV=5,BETA=1.62e-11,F0ABS=1.03e-4,G=9.81,NU=1.35e5,NU4=2.8e15,RF=2.2e-6,RE=5.5e-6,TAU=5*86400,KA=1.48e6,LAT0=0,LAT1=80;let F0=F0ABS,HEMI=1,START_DOY=317;
 // levels run top to bottom: 250, 300, 500, 700, 850 hPa (index 0..4). CC, VV, VI, MU are a consistent vertical-mode decomposition.
 const CC=[[-1.68e-10,1.68e-10,0,0,0],[6.72e-11,-8.4e-11,1.68e-11,0,0],[0,1.05e-11,-2.1e-11,1.05e-11,0],[0,0,1.2e-11,-2.8e-11,1.6e-11],[0,0,0,1.86666667e-11,-1.86666667e-11]],
@@ -78,7 +78,7 @@ const UJ=[39,37,25,15,9];
 function blob(la0,lo0,R,A){const o=new Float64Array(N);for(let j=1;j<NY-1;j++){const la=LAT(j),dy=(la-la0)*111.2,cs=Math.cos(la*Math.PI/180);for(let i=0;i<NX;i++){let dl=Math.abs(((i*360/NX-lo0)%360+360)%360);if(dl>180)dl=360-dl;const dx=dl*111.2*cs;o[j*NX+i]=A*Math.exp(-(dx*dx+dy*dy)/(R*R))}}return o}
 function setupGrid(res,light,hemi){
   if(hemi!==undefined&&hemi!==null)HEMI=+hemi||1;F0=HEMI*F0ABS;
-  [NX,NY]=SIZES[res];N=NX*NY;D=(LAT1-LAT0)*111200/Math.max(1,NY-1);HMAX=Math.min(1500,Math.max(12,Math.floor(1.2e8/(10*N*8))));
+  [NX,NY]=SIZES[res];N=NX*NY;D=(LAT1-LAT0)*111200/Math.max(1,NY-1);HMAX=Math.min(2000,Math.max(8,Math.floor(1.6e8/(10*N*8))));
   XE=new Int32Array(NX);XW=new Int32Array(NX);for(let i=0;i<NX;i++){XE[i]=(i+1)%NX;XW[i]=(i+NX-1)%NX}
   OMM=[];RTM=[];for(let m=0;m<NLEV;m++){const rj=Math.min(.999,(2+2*Math.cos(Math.PI/NY))/(4+MU[m]*D*D)),om=2/(1+Math.sqrt(1-rj*rj))-.02;OMM.push(om);RTM.push(Math.max(.03,om-1))}
   const A=n=>new Float64Array(n),views=a=>[0,1,2,3,4].map(k=>a.subarray(k*N,(k+1)*N));
@@ -148,7 +148,7 @@ function cfl(S){let m=0;const p=S.p;for(let k=0;k<3;k++){const o=k*N;for(let j=1
 function step(S){physics(S,3600);let cf=cfl(S);
  // Scale-selective diffusion when the CFL estimate is high (∇² damps extrema).
  if(cf>140){const damp=Math.min(.2,(cf-140)/700);for(let k=0;k<NLEV;k++){lapl(S.zv[k],LZv[k]);for(let j=1;j<NY-1;j++){const o=k*N+j*NX;for(let i=0;i<NX;i++)S.z[o+i]+=damp*D*D*LZ[o+i]}}solve(S,ITL);cf=cfl(S)}
- const ns=Math.min(48,Math.max(1,Math.ceil(cf*3600/(1.15*D))));for(let i=0;i<ns;i++)sub(S,3600/ns);S.time=(S.time||0)+1;return ns}
+ const ns=Math.min(96,Math.max(1,Math.ceil(cf*3600/(1.15*D))));for(let i=0;i<ns;i++)sub(S,3600/ns);S.time=(S.time||0)+1;return ns}
 function diag(S){const p=S.p,pm=S.pm;for(let c=0;c<N;c++)for(let m=0,b=0;m<NLEV;m++,b+=5)pm[m*N+c]=VI5[b]*p[c]+VI5[b+1]*p[N+c]+VI5[b+2]*p[2*N+c]+VI5[b+3]*p[3*N+c]+VI5[b+4]*p[4*N+c];
  solve(S,1e-8);jac(S.pv[2],S.zv[2],S.q)}
 // ---------- shared thermodynamics (used by the simulation threads and by the display code)
@@ -530,10 +530,11 @@ function gpuWorker(){
    if(m.t==="getz"){res({z:gpu.getz()}); return}
    if(m.t==="step"){
     if(m.cfg){gpu.cfg={sol:m.cfg.sol!==false,moi:m.cfg.moi!==false}; if(m.cfg.startDoy!=null){gpu.meta.startDoy=+m.cfg.startDoy; cpu({t:"cfg",startDoy:m.cfg.startDoy})}}
-    for(let i=0;i<m.n;i++)gpu.step();
-    const d=gpu.download();
-    if(!Number.isFinite(d.z[N]+d.z[3*N+(N>>1)]+d.p[2*N+(N>>1)]+d.z[5*N+(N>>1)]+d.z[6*N+(N>>1)]+d.z[8*N+(N>>1)])){res({bad:1});return}
-    cpu({t:"setz",z:d.z,time:gpu.time});
+    // Keep state on the GPU across the batch; only pull display fields once.
+    gpu.stepN(m.n|0);
+    const d=gpu.downloadLight();
+    const mid=d.p[2*N+(N>>1)], qx=d.x[N+(N>>1)], ts=d.x[N>>1];
+    if(!Number.isFinite(mid+qx+ts+d.p[N>>1]+d.q[N>>1])){res({bad:1});return}
     res(d); return;
    }
    res(cpu(m)[0]);
@@ -572,11 +573,15 @@ async function init(pr){playing=false;$("pl").textContent="▶ Play";syncHemiMap
 async function unstable(){playing=false;$("pl").textContent="▶ Play";idx=hist.length-1;await load(hist[idx]);dirty=1;$("hv").textContent="The simulation became numerically unstable, so it was paused and restored to the last stable snapshot."}
 async function edit(blobs,Wt){cut();if(same){await ensureBase();const z=await getz(W0);setM(base,await W1.call({t:"setz",z,time:steps}));same=false}
  setM(run,await W0.call({t:"edit",blobs,W:Wt}));await commit();dirty=1}
-async function batch(){if(!playing||acc<1)return;cut();const n=Math.max(1,Math.min(Math.floor(acc),6-steps%6)),cfg={sol:$("sol").checked!==false,moi:$("moi").checked!==false,startDoy:START_DOY};
+function histStride(){const sp=+$("sp").value;return sp>=384?24:sp>=96?12:6}
+function batchCap(){const sp=+$("sp").value;return GPU?Math.min(48,Math.max(6,sp/4|0)):6}
+async function batch(){if(!playing||acc<1)return;cut();
+ const hs=histStride(),cap=batchCap(),rem=steps%hs,room=rem===0?hs:hs-rem;
+ const n=Math.max(1,Math.min(Math.floor(acc),cap,room)),cfg={sol:$("sol").checked!==false,moi:$("moi").checked!==false,startDoy:START_DOY};
  const r=await Promise.all(same?[W0.call({t:"step",n,cfg})]:[W0.call({t:"step",n,cfg}),W1.call({t:"step",n,cfg})]);
  if(r.some(x=>x.bad)){await unstable();return}
  setM(run,r[0]);if(!same)setM(base,r[1]);steps+=n;acc-=n;rc+=n;
- if(steps%6==0){hist.push(await snap());if(hist.length>HMAX)hist.shift();idx=hist.length-1;sync()}dirty=1}
+ if(steps%hs==0){hist.push(await snap());if(hist.length>HMAX)hist.shift();idx=hist.length-1;sync()}dirty=1}
 function pump(){if(pumping||!playing||acc<1)return;pumping=true;exec(batch).then(()=>{pumping=false;pump()})}
 function apply(la,lo){const s=+$("str").value,warm=tool=="warm"||tool=="cool",sg=(tool=="warm"||tool=="high")?1:-1;
  exec(()=>edit([[la,lo,warm?800:1000,sg*(warm?s*1.6*KA:s*3e6)]],warm?[1,1,1,.6,.2]:[1,1,1,.9,.8]))}
@@ -617,9 +622,9 @@ $("reg").onchange=()=>{size();dirty=1};
 $("res").onchange=()=>exec(()=>init($("pre").value));
 $("lay").onchange=$("vw").onchange=$("op").oninput=$("pal").onchange=()=>{dirty=1};
 function loop(t){const e=Math.min(100,t-last);last=t;
- if(playing){acc=Math.min(12,acc+$("sp").value*e/1000);pump()}
+ if(playing){acc=Math.min(GPU?96:12,acc+$("sp").value*e/1000);pump()}
  if(t-rt>1000){rate=rc*1000/(t-rt);rc=0;rt=t}
- if(dirty&&t-ld>(playing?120:30)){dirty=0;ld=t;render()}
+ if(dirty&&t-ld>(playing?(+$("sp").value>=96?200:120):30)){dirty=0;ld=t;render()}
  requestAnimationFrame(loop)}
 for(const id of["c0","c1"])$(id).onpointermove=e=>{if(pk)return;const c=e.target,r=c.getBoundingClientRect();
  if(!c.dv||!px2ll((e.clientX-r.left)/r.width*c.width,(e.clientY-r.top)/r.height*c.height,c.width,c.height))return;
